@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { supabaseConfigurado } from "@/lib/env";
 import { infoDaModalidade, MODALIDADES, modalidadeDe, type Modalidade } from "@/lib/modalidades";
@@ -65,7 +66,7 @@ export default async function Inicio({ searchParams }: Props) {
 
   return (
     <div className="flex flex-col gap-16 py-10">
-      <section className="grid items-center gap-8">
+      <section className="grid items-center gap-8 md:grid-cols-[1fr_auto]">
         <div className="flex flex-col gap-5">
           <p className="text-sm font-semibold uppercase tracking-widest text-azul-claro">
             Temporada 2027 · 5 setores · campo, fut 7 e salão
@@ -87,6 +88,14 @@ export default async function Inicio({ searchParams }: Props) {
             </Link>
           </div>
         </div>
+        <Image
+          src="/img/lm.svg"
+          alt="Monograma LM da Liga Metrópole"
+          width={240}
+          height={190}
+          className="mx-auto hidden md:block"
+          priority
+        />
       </section>
 
       <section id="fundadores" className="cartao scroll-mt-20 border-t-2 border-t-azul">

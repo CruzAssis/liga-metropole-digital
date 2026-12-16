@@ -6,7 +6,7 @@ export function Cabecalho() {
     <header className="sticky top-0 z-20 border-b border-linha bg-fundo/90 backdrop-blur">
       <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3">
         <Link href="/" className="flex items-center gap-3">
-          <Image src="/img/lm.png" alt="" width={38} height={30} priority />
+          <Image src="/img/lm.svg" alt="" width={38} height={30} priority />
           <span className="font-display text-xl font-bold uppercase tracking-wide">Liga Metrópole</span>
         </Link>
         <nav className="flex items-center gap-1 text-sm sm:gap-3">
