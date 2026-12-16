@@ -1,0 +1,142 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { supabaseConfigurado } from "@/lib/env";
+import { classificados, MINIMO_JOGOS_2A_FASE, ordenarRanking } from "@/lib/regras";
+import { SETORES, setorPorSlug, TEMPORADA_ATUAL } from "@/lib/setores";
+import { criarClienteServidor } from "@/lib/supabase/server";
+import type { LinhaRankingBanco } from "@/lib/tipos";
+
+export const dynamic = "force-dynamic";
+
+type Props = { params: Promise<{ setor: string }> };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const setor = setorPorSlug((await params).setor);
+  return { title: setor ? `Ranking ${setor.nome}` : "Ranking" };
+}
+
+async function carregarRanking(zona: string): Promise<LinhaRankingBanco[] | null> {
+  if (!supabaseConfigurado()) return null;
+  try {
+    const supabase = await criarClienteServidor();
+    const { data, error } = await supabase.rpc("v2_ranking", { _zona: zona, _temporada: TEMPORADA_ATUAL });
+    if (error) return null;
+    return (data ?? []) as LinhaRankingBanco[];
+  } catch {
+    return null;
+  }
+}
+
+function Tabela({ titulo, linhas }: { titulo: string; linhas: LinhaRankingBanco[] }) {
+  const ordenadas = ordenarRanking(linhas);
+  const { vagas, lista } = classificados(linhas);
+  const naZona = new Set(lista.map((l) => l.team_id));
+
+  return (
+    <section className="cartao overflow-hidden p-0">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-linha px-5 py-4">
+        <h2 className="text-xl font-bold">{titulo}</h2>
+        <p className="text-sm text-suave">
+          {linhas.length} {linhas.length === 1 ? "time" : "times"} ·{" "}
+          {vagas > 0 ? `${vagas} vão para a 2ª fase` : "a 2ª fase abre com 12 times"}
+        </p>
+      </div>
+      {ordenadas.length === 0 ? (
+        <p className="px-5 py-8 text-suave">Nenhum time aprovado ainda. Seja um dos 30 fundadores deste ranking.</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[560px] text-sm">
+            <thead className="text-left text-xs uppercase tracking-wide text-suave">
+              <tr>
+                <th className="px-5 py-3">#</th>
+                <th className="py-3">Time</th>
+                <th className="px-2 py-3 text-right">Pts</th>
+                <th className="px-2 py-3 text-right">J</th>
+                <th className="px-2 py-3 text-right">V</th>
+                <th className="px-2 py-3 text-right">E</th>
+                <th className="px-2 py-3 text-right">D</th>
+                <th className="px-2 py-3 text-right">SG</th>
+                <th className="px-5 py-3 text-right">%</th>
+              </tr>
+            </thead>
+            <tbody>
+              {ordenadas.map((l, i) => (
+                <tr key={l.team_id} className="border-t border-linha">
+                  <td className="px-5 py-3">
+                    <span
+                      className={
+                        naZona.has(l.team_id)
+                          ? "inline-flex size-7 items-center justify-center rounded-full bg-azul font-bold text-white"
+                          : "inline-flex size-7 items-center justify-center text-suave"
+                      }
+                    >
+                      {i + 1}
+                    </span>
+                  </td>
+                  <td className="py-3">
+                    <span className="font-semibold">{l.nome}</span>
+                    {l.fundador && <span className="selo ml-2 border-azul/60 text-azul-claro">Fundador</span>}
+                    {l.jogos < MINIMO_JOGOS_2A_FASE && (
+                      <span className="block text-xs text-suave">
+                        faltam {MINIMO_JOGOS_2A_FASE - l.jogos} jogos para poder se classificar
+                      </span>
+                    )}
+                  </td>
+                  <td className="px-2 py-3 text-right text-base font-bold">{l.pontos}</td>
+                  <td className="px-2 py-3 text-right">{l.jogos}</td>
+                  <td className="px-2 py-3 text-right">{l.vitorias}</td>
+                  <td className="px-2 py-3 text-right">{l.empates}</td>
+                  <td className="px-2 py-3 text-right">{l.derrotas}</td>
+                  <td className="px-2 py-3 text-right">{l.saldo}</td>
+                  <td className="px-5 py-3 text-right text-suave">{Number(l.aproveitamento).toFixed(0)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
+export default async function PaginaSetor({ params }: Props) {
+  const setor = setorPorSlug((await params).setor);
+  if (!setor) notFound();
+  const linhas = await carregarRanking(setor.zona);
+
+  return (
+    <div className="flex flex-col gap-6 py-10">
+      <div className="flex flex-col gap-3">
+        <Link href="/#setores" className="text-sm text-suave hover:text-texto">
+          ← Todos os setores
+        </Link>
+        <h1 className="text-3xl font-bold">Liga Metrópole {setor.nome}</h1>
+        <p className="text-suave">
+          Temporada {TEMPORADA_ATUAL}. Todo jogo entre times da Liga vale ponto, inclusive contra times de outros
+          setores. Em azul, quem estaria na 2ª fase hoje (mínimo de {MINIMO_JOGOS_2A_FASE} jogos).
+        </p>
+        <nav className="flex flex-wrap gap-2">
+          {SETORES.map((s) => (
+            <Link
+              key={s.slug}
+              href={`/setores/${s.slug}`}
+              className={s.slug === setor.slug ? "selo border-azul bg-azul text-white" : "selo text-suave hover:text-texto"}
+            >
+              {s.nome}
+            </Link>
+          ))}
+        </nav>
+      </div>
+
+      {linhas === null ? (
+        <p className="cartao text-suave">O ranking ainda não está disponível. Volte em breve.</p>
+      ) : (
+        <div className="grid gap-6">
+          <Tabela titulo="Ranking de mandantes" linhas={linhas.filter((l) => l.ranking_tipo === "mandantes")} />
+          <Tabela titulo="Ranking de visitantes" linhas={linhas.filter((l) => l.ranking_tipo === "visitantes")} />
+        </div>
+      )}
+    </div>
+  );
+}

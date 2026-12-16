@@ -1,106 +1,76 @@
-# Liga Metrópole Digital
+# Liga Metrópole SP — app v2
 
-App de gestão de liga e campeonato amador de futebol society.
+Site e app da Liga Metrópole SP, reconstruídos do zero em Next.js. A temporada dura o ano todo: todo jogo entre
+dois times da Liga vale ponto, inclusive entre setores, e cada setor (Norte, Sul, Leste, Oeste e Guarulhos) tem um
+ranking de mandantes e um de visitantes. O plano completo está no doc "Liga Metrópole SP — Plano 2027".
 
-O usuário primário é o **organizador** da liga — não o jogador, não o
-torcedor. Recurso que não facilita a vida de quem administra o campeonato não
-é prioridade.
+O banco continua o mesmo Supabase do app antigo. A migration do v2 só acrescenta coisas; nada é apagado.
 
-- Produção: https://liga-metropole-digital.vercel.app
-- Banco: Supabase
-- Deploy: push na `main` publica automaticamente. Não há staging.
+## O que já funciona nesta versão
 
-## Rodando localmente
+| Parte | O que faz |
+| --- | --- |
+| Site público | Início com contador de vagas de Times Fundadores, rankings por setor (mandantes e visitantes), como funciona |
+| Conta do diretor | Criar conta e entrar com e-mail e senha |
+| Inscrição | O diretor inscreve o time; o tipo sai da resposta "em quantos fins de semana vocês têm campo" (mandante, misto ou visitante) |
+| Marcar jogo | Convite para qualquer time aprovado, de qualquer setor; o outro diretor aceita ou recusa |
+| Dia do jogo | Check-in com foto e localização, placar lançado pelo time da casa, confirmação ou contestação pelo visitante |
+| Depois do jogo | Avaliação do adversário (reputação) e confirmação automática do placar em 48 h |
 
-Requer [Bun](https://bun.sh) (o projeto usa `bun.lock`, `bun test` e
-`bunfig.toml`; não há `package-lock.json`).
+As regras ficam em dois lugares que dizem a mesma coisa: `lib/regras.ts` (com testes) e as funções `v2_*` do banco
+(`supabase/migrations/20261216120000_v2_liga_ano_todo.sql`, testadas em `supabase/tests/v2_regras.sql`).
+
+## Como colocar no ar
+
+1. **Cópia de segurança do banco.** No Supabase, em Database → Backups, confira o backup do dia antes de mexer.
+2. **Rodar a migration do v2.** No SQL Editor do Supabase, cole e rode
+   `supabase/migrations/20261216120000_v2_liga_ano_todo.sql`. Ela pode ser rodada de novo sem estragar nada.
+3. **Criar as competições de 2027**, uma por setor:
+
+   ```sql
+   INSERT INTO public.competitions (name, season, zona) VALUES
+     ('Liga Metrópole Norte 2027', 2027, 'norte'),
+     ('Liga Metrópole Sul 2027', 2027, 'sul'),
+     ('Liga Metrópole Leste 2027', 2027, 'leste'),
+     ('Liga Metrópole Oeste 2027', 2027, 'oeste'),
+     ('Liga Metrópole Guarulhos 2027', 2027, 'guarulhos');
+   ```
+
+4. **Aprovar times** (até o painel da organização ficar pronto), logado como admin no SQL Editor:
+   `select public.v2_aprovar_time('<id do time>', '<id da competição do setor>');`
+   A função marca fundador automaticamente até 28/02/2027 e manda para a fila quando o ranking passa de 60 times.
+5. **Vercel.** Esta branch traz `vercel.json` com `framework: nextjs`. O app lê as variáveis que o projeto já tem
+   (`VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY`). Para a confirmação automática de placar, o projeto
+   precisa de `SUPABASE_SERVICE_ROLE_KEY` e `CRON_SECRET`.
+
+## Rodar no computador
 
 ```bash
-bun install
-cp .env.example .env      # preencha os valores
-bun dev                   # http://localhost:5173
+npm install
+cp .env.example .env.local   # e preencha
+npm run dev                  # http://localhost:3000
+npm test                     # regras da Liga
+npm run build
 ```
 
-Sem `.env` preenchido a aplicação sobe, mas toda server function que fala com
-o Supabase falha com "Missing Supabase environment variable(s)".
+## Estrutura
 
-### Variáveis de ambiente
-
-Estão descritas em [`.env.example`](.env.example). Resumo do que é o quê:
-
-| Variável | Onde vive | Observação |
-|---|---|---|
-| `VITE_SUPABASE_*` | navegador | Públicas por design, viajam no bundle. |
-| `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` | servidor | Usadas pelo middleware de auth. |
-| `SUPABASE_SERVICE_ROLE_KEY` | servidor | **Bypassa RLS.** Nunca commitar, nunca prefixar com `VITE_`. |
-| `CRON_SECRET` | servidor | Protege `/api/public/hooks/*`. |
-| `IP_HASH_SALT` | servidor | Rate limit da consulta por CPF em `/verificar`. |
-
-Sem `IP_HASH_SALT` a rota `/verificar` responde **503 de propósito** — ela
-falha fechada em vez de servir dado pessoal sem proteção.
-
-## Scripts
-
-```bash
-bun dev                  # desenvolvimento
-bun run build            # build de produção
-bun run lint             # eslint
-bunx tsc --noEmit        # typecheck
-bun test                 # todos os testes
-bun run test:standings   # classificação (puro, não precisa de banco)
-bun run test:rls         # RLS/PII (precisa de Supabase local)
+```
+app/                  páginas (site público, /entrar e a área do time em /app)
+app/api/cron/         rota chamada pela Vercel Cron
+components/           cabeçalho, formulários
+lib/regras.ts         regras da Liga (pontos, 8/16 classificados, chaveamento 1º x 8º)
+lib/supabase/         clientes do Supabase (servidor, navegador e admin)
+proxy.ts              renova a sessão e protege /app
+supabase/migrations/  histórico do banco (78 do app antigo + v2)
+supabase/tests/       teste das regras v2 direto no banco
+tests/                testes de RLS do app antigo (rodam no CI de segurança)
 ```
 
-Os testes de RLS, convite, onboarding e inscrição sobem um Supabase local
-(`supabase start`) e leem `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` e
-`SUPABASE_SERVICE_ROLE_KEY` do ambiente. O de classificação é puro e roda
-em qualquer lugar.
+## Próximos passos
 
-## Migrations
-
-Ficam em `supabase/migrations/`, aplicadas em ordem de nome.
-
-**Migrations que apagam ou anonimizam dado não são aplicadas
-automaticamente.** São rodadas à mão no SQL Editor do Supabase por quem
-administra a liga.
-
-## Formato da competição
-
-O desenho que o código implementa, e que o sorteio (`src/lib/draw.functions.ts`)
-gera:
-
-- Times se inscrevem como **Mandante** (`registration_type = 'host'`, tem
-  campo) ou **Visitante** (`'visitor'`, não tem).
-- Confrontos são **sempre Mandante × Visitante**, e só dentro do mesmo
-  **Lado** (`teams.lado`, A ou B).
-- Com *n* mandantes e *n* visitantes num lado: *n* rodadas, *n²* partidas.
-  Cada mandante recebe todos os visitantes uma vez — daí "10 jogos em casa"
-  e "10 jogos fora".
-- Cada categoria tem **tabela própria e campeão próprio**. A classificação
-  sai agrupada por lado.
-- Mandantes e visitantes precisam estar em **número igual** dentro do lado,
-  senão os times jogariam quantidades diferentes de partidas e a tabela
-  compararia coisas diferentes.
-
-## Súmula
-
-Quem preenche o placar é o diretor do time **visitante**; quem homologa é o
-do **mandante**. Passadas 72h sem isso, aplica-se WO de 3×0 para o mandante
-— pelo cron (`/api/public/hooks/wo-checker`) ou pela tela da súmula.
-
-## Segurança
-
-O repositório é **público**. Vale para todo commit:
-
-- Nenhuma credencial, chave, token ou `.env`.
-- Nenhuma nota interna, dado de cliente ou comentário de trabalho.
-- Qualquer pessoa lê o código inteiro, inclusive o que está com `display:none`.
-
-Ao mexer em rota pública, conferir autenticação e rate limit antes de
-qualquer outra coisa.
-
-CI em `.github/workflows/`:
-
-- `ci.yml` — typecheck, lint, teste da classificação e build, em todo push.
-- `security.yml` — sobe Supabase local, roda o linter do banco, as asserções
-  de RLS/PII (`scripts/security-assert.sql`) e os testes de RLS.
+1. Painel da organização: aprovar times, resolver disputas, central de jogos e fila.
+2. Data livre: o mandante publica o horário vago (a tabela `open_slots` já existe).
+3. Card automático do jogo para Instagram e WhatsApp.
+4. Perfil do jogador, elenco e vitrine de talentos.
+5. 2ª fase: chaveamento 1º x 8º gerado a partir do ranking (`lib/regras.ts` já calcula).

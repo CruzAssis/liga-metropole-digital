@@ -1,0 +1,113 @@
+import { describe, expect, test } from "vitest";
+import {
+  chaveamento,
+  classificados,
+  classificadosPorTamanho,
+  confrontosSegundaFase,
+  ordenarRanking,
+  pontos,
+  rankingDoTipo,
+  tipoPorFinsDeSemana,
+  type LinhaRanking,
+} from "./regras";
+
+function linha(nome: string, p: Partial<LinhaRanking> = {}): LinhaRanking {
+  const base = { vitorias: 0, empates: 0, derrotas: 0, gols_pro: 0, gols_contra: 0, wo: 0, jogos: 0, fair_play: 0 };
+  const l = { ...base, ...p };
+  const pts = pontos(l);
+  const jogos = l.jogos || l.vitorias + l.empates + l.derrotas;
+  return {
+    team_id: nome,
+    nome,
+    ...l,
+    jogos,
+    saldo: l.gols_pro - l.gols_contra,
+    pontos: pts,
+    aproveitamento: jogos ? Math.round((1000 * (3 * l.vitorias + l.empates)) / (3 * jogos)) / 10 : 0,
+  };
+}
+
+describe("tipo de time", () => {
+  test("pelo número de fins de semana com campo", () => {
+    expect(tipoPorFinsDeSemana(4)).toBe("mandante");
+    expect(tipoPorFinsDeSemana(3)).toBe("misto");
+    expect(tipoPorFinsDeSemana(1)).toBe("misto");
+    expect(tipoPorFinsDeSemana(0)).toBe("visitante");
+    expect(() => tipoPorFinsDeSemana(5)).toThrow();
+  });
+
+  test("misto joga no ranking de mandantes", () => {
+    expect(rankingDoTipo("misto")).toBe("mandantes");
+    expect(rankingDoTipo("mandante")).toBe("mandantes");
+    expect(rankingDoTipo("visitante")).toBe("visitantes");
+  });
+});
+
+describe("pontos", () => {
+  test("3 por vitória, 1 por empate e -1 por W.O.", () => {
+    expect(pontos({ vitorias: 2, empates: 1, wo: 0 })).toBe(7);
+    expect(pontos({ vitorias: 0, empates: 0, wo: 1 })).toBe(-1);
+  });
+});
+
+describe("classificação", () => {
+  test("8 ou 16 classificados pelo tamanho do ranking", () => {
+    expect(classificadosPorTamanho(11)).toBe(0);
+    expect(classificadosPorTamanho(12)).toBe(8);
+    expect(classificadosPorTamanho(30)).toBe(8);
+    expect(classificadosPorTamanho(47)).toBe(8);
+    expect(classificadosPorTamanho(48)).toBe(16);
+    expect(classificadosPorTamanho(60)).toBe(16);
+    expect(classificadosPorTamanho(75)).toBe(16);
+  });
+
+  test("ordem: pontos, aproveitamento, vitórias, saldo", () => {
+    const r = ordenarRanking([
+      linha("Muitos jogos", { vitorias: 4, derrotas: 6, gols_pro: 10, gols_contra: 12 }),
+      linha("Poucos jogos", { vitorias: 4, derrotas: 0, gols_pro: 9, gols_contra: 2 }),
+      linha("Empates", { vitorias: 3, empates: 3, gols_pro: 8, gols_contra: 5 }),
+    ]);
+    // os três têm 12 pontos; desempata o aproveitamento
+    expect(r.map((l) => l.nome)).toEqual(["Poucos jogos", "Empates", "Muitos jogos"]);
+  });
+
+  test("só entra quem cumpriu 6 jogos", () => {
+    const linhas = Array.from({ length: 30 }, (_, i) =>
+      linha(`Time ${i + 1}`, { vitorias: 30 - i, derrotas: i < 3 ? 0 : 6 }),
+    );
+    linhas[0] = linha("Time 1", { vitorias: 5 }); // muitos pontos? não: só 5 jogos
+    const { vagas, lista, completo } = classificados(linhas);
+    expect(vagas).toBe(8);
+    expect(completo).toBe(true);
+    expect(lista.map((l) => l.nome)).not.toContain("Time 1");
+  });
+});
+
+describe("chaveamento", () => {
+  test("1º x 8º e 1º e 2º só na final", () => {
+    expect(chaveamento(8)).toEqual([
+      [1, 8],
+      [4, 5],
+      [2, 7],
+      [3, 6],
+    ]);
+    expect(chaveamento(16)).toEqual([
+      [1, 16],
+      [8, 9],
+      [4, 13],
+      [5, 12],
+      [2, 15],
+      [7, 10],
+      [3, 14],
+      [6, 11],
+    ]);
+  });
+
+  test("confrontos montados a partir do ranking", () => {
+    const linhas = Array.from({ length: 20 }, (_, i) => linha(`T${i + 1}`, { vitorias: 20 - i, derrotas: 6 }));
+    const jogos = confrontosSegundaFase(linhas);
+    expect(jogos).toHaveLength(4);
+    expect(jogos[0].casa.nome).toBe("T1");
+    expect(jogos[0].fora.nome).toBe("T8");
+  });
+});

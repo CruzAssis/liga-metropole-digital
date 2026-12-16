@@ -1,0 +1,51 @@
+@import "tailwindcss";
+
+@theme {
+  --color-fundo: #06060f;
+  --color-painel: #0f1220;
+  --color-painel-2: #161a2c;
+  --color-linha: #252b42;
+  --color-texto: #f2f4f8;
+  --color-suave: #9aa3b8;
+  --color-azul: #2f6bff;
+  --color-azul-claro: #6599f9;
+  --color-verde: #22c55e;
+  --color-alerta: #f59e0b;
+  --color-erro: #f87171;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  background: var(--color-fundo);
+  color: var(--color-texto);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+@layer components {
+  .botao {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-azul px-5 py-2.5 font-semibold text-white transition hover:bg-azul-claro focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-azul-claro disabled:opacity-50;
+  }
+  .botao-secundario {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-linha bg-painel-2 px-5 py-2.5 font-semibold text-texto transition hover:border-azul-claro focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-azul-claro disabled:opacity-50;
+  }
+  .cartao {
+    @apply rounded-2xl border border-linha bg-painel p-5;
+  }
+  .campo {
+    @apply mt-1 block w-full rounded-xl border border-linha bg-painel-2 px-4 py-3 text-base text-texto placeholder:text-suave focus:border-azul-claro focus:outline-none;
+  }
+  .rotulo {
+    @apply block text-sm font-medium text-texto;
+  }
+  .ajuda {
+    @apply mt-1 text-sm text-suave;
+  }
+  .selo {
+    @apply inline-flex items-center rounded-full border border-linha px-2.5 py-0.5 text-xs font-semibold;
+  }
+}

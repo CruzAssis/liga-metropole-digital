@@ -1,8 +1,4 @@
 User-agent: *
-Disallow: /admin/
-Disallow: /dashboard/
-Disallow: /perfil/
-Disallow: /sumula/
-Disallow: /api/
-
+Disallow: /app/
+Disallow: /entrar
 Allow: /

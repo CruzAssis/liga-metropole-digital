@@ -1,0 +1,119 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { NOME_DO_TIPO, STATUS_JOGO, tipoDoRegistro } from "@/lib/regras";
+import { nomeDoSetor } from "@/lib/setores";
+import { usuarioAtual } from "@/lib/supabase/server";
+import type { MeuJogo, MeuTime } from "@/lib/tipos";
+
+export const metadata: Metadata = { title: "Painel do time" };
+
+const STATUS_TIME: Record<MeuTime["status"], string> = {
+  pending: "Inscrição em análise pela Liga",
+  approved: "Aprovado",
+  rejected: "Inscrição recusada",
+  waitlist: "Na fila de espera",
+};
+
+function data(quando: string | null) {
+  if (!quando) return "Sem data";
+  return new Date(quando).toLocaleString("pt-BR", {
+    weekday: "short",
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "America/Sao_Paulo",
+  });
+}
+
+function Grupo({ titulo, jogos, vazio }: { titulo: string; jogos: MeuJogo[]; vazio?: string }) {
+  if (jogos.length === 0 && !vazio) return null;
+  return (
+    <section className="flex flex-col gap-3">
+      <h2 className="text-lg font-semibold">{titulo}</h2>
+      {jogos.length === 0 ? (
+        <p className="text-sm text-suave">{vazio}</p>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {jogos.map((j) => (
+            <li key={j.match_id}>
+              <Link
+                href={`/app/jogos/${j.match_id}`}
+                className="cartao flex flex-col gap-1 p-4 transition hover:border-azul-claro sm:flex-row sm:items-center sm:justify-between"
+              >
+                <span className="font-semibold">
+                  {j.casa_nome} {j.gols_casa ?? ""} <span className="text-suave">x</span> {j.gols_fora ?? ""}{" "}
+                  {j.fora_nome}
+                </span>
+                <span className="text-sm text-suave">
+                  {data(j.quando)} · {STATUS_JOGO[j.status] ?? j.status}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+export default async function Painel() {
+  const { supabase } = await usuarioAtual();
+  const [{ data: times }, { data: jogos }] = await Promise.all([
+    supabase.rpc("v2_meus_times"),
+    supabase.rpc("v2_meus_jogos"),
+  ]);
+  const meusTimes = (times ?? []) as MeuTime[];
+  const meusJogos = (jogos ?? []) as MeuJogo[];
+
+  if (meusTimes.length === 0) {
+    return (
+      <div className="cartao flex flex-col items-start gap-4">
+        <h1 className="text-2xl font-bold">Inscreva seu time</h1>
+        <p className="text-suave">
+          Você ainda não dirige nenhum time na Liga. A inscrição leva 1 minuto, e até 28/02 os times aprovados entram
+          como Times Fundadores.
+        </p>
+        <Link href="/app/inscrever" className="botao">
+          Inscrever time
+        </Link>
+      </div>
+    );
+  }
+
+  const time = meusTimes[0];
+  const tipo = tipoDoRegistro(time.registration_type);
+  const convites = meusJogos.filter((j) => j.status === "proposed" && !j.proposto_por_mim);
+  const aguardando = meusJogos.filter((j) => j.status === "proposed" && j.proposto_por_mim);
+  const proximos = meusJogos.filter((j) => ["scheduled", "live"].includes(j.status));
+  const paraConfirmar = meusJogos.filter((j) => j.status === "awaiting_confirmation");
+  const encerrados = meusJogos.filter((j) => ["confirmed", "closed", "disputed", "wo_host", "wo_visitor"].includes(j.status));
+
+  return (
+    <div className="flex flex-col gap-8">
+      <section className="cartao flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold">
+            {time.nome}
+            {time.fundador && <span className="selo ml-3 border-azul/60 align-middle text-azul-claro">Fundador</span>}
+          </h1>
+          <p className="mt-1 text-suave">
+            {NOME_DO_TIPO[tipo]} · Ranking de {time.ranking_tipo} · Setor {nomeDoSetor(time.zona)}
+          </p>
+          <p className="mt-1 text-sm">{STATUS_TIME[time.status]}</p>
+        </div>
+        {time.status === "approved" && (
+          <Link href="/app/jogos/novo" className="botao">
+            Marcar jogo
+          </Link>
+        )}
+      </section>
+
+      <Grupo titulo="Convites para responder" jogos={convites} />
+      <Grupo titulo="Placar para lançar ou confirmar" jogos={paraConfirmar} />
+      <Grupo titulo="Próximos jogos" jogos={proximos} vazio="Nenhum jogo marcado. Marque o próximo jogo do time." />
+      <Grupo titulo="Esperando o outro time aceitar" jogos={aguardando} />
+      <Grupo titulo="Jogos encerrados" jogos={encerrados} />
+    </div>
+  );
+}

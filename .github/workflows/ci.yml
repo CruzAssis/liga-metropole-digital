@@ -1,47 +1,39 @@
-# Portao basico do repositorio: o codigo compila, passa no lint e a tabela
-# fecha a conta. Nao precisa de banco, entao roda em todo push e em todo PR.
-#
-# O projeto so tinha o workflow de seguranca, disparado apenas quando mexiam
-# em migrations/tests — dava para quebrar o build da producao sem CI reclamar.
-name: CI — build, lint e classificacao
+# Portão básico: o código compila, passa no typecheck e as regras da Liga
+# (lib/regras.ts) continuam certas. Não precisa de banco.
+name: CI — typecheck, testes e build
 
 on:
   push:
-    branches: [main]
+    branches: [main, v2]
   pull_request:
   workflow_dispatch:
 
 jobs:
   check:
-    name: Typecheck, lint e teste da tabela
+    name: Typecheck, testes e build
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      NEXT_PUBLIC_SUPABASE_URL: https://exemplo.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: chave-de-teste
 
     steps:
       - uses: actions/checkout@v4
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
         with:
-          bun-version: latest
+          node-version: 22
+          cache: npm
 
-      - name: Instalar dependencias
-        run: bun install --frozen-lockfile
+      - name: Instalar dependências
+        run: npm ci
 
       - name: Typecheck
-        run: bunx tsc --noEmit
+        run: npm run typecheck
 
-      # Nao bloqueia ainda. O eslint roda com eslint-plugin-prettier, que
-      # transforma divergencia de formatacao em erro, e ha codigo anterior
-      # fora do printWidth de 100 (ex.: team-registration.functions.ts:64).
-      # Rodar `bun run format` uma vez e commitar o resultado limpa isso; ai
-      # basta tirar o continue-on-error e o lint passa a valer de verdade.
-      - name: Lint
-        run: bun run lint
-        continue-on-error: true
-
-      # Puro, sem banco: o calculo da classificacao.
-      - name: Teste da classificacao
-        run: bun test tests/standings.test.ts
+      - name: Regras da Liga
+        run: npm test
 
       - name: Build
-        run: bun run build
+        run: npm run build
