@@ -17,7 +17,7 @@ export function Cabecalho() {
             Como funciona
           </Link>
           <Link href="/app" className="botao min-h-10 px-4 py-2 text-sm">
-            Área do time
+            Entrar
           </Link>
         </nav>
       </div>

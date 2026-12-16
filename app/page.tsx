@@ -83,8 +83,11 @@ export default async function Inicio({ searchParams }: Props) {
             <Link href="/app/inscrever" className="botao">
               Inscrever meu time
             </Link>
-            <Link href="#setores" className="botao-secundario">
-              Ver rankings
+            <Link href="/entrar?modo=cadastro&tipo=jogador" className="botao-secundario">
+              Sou jogador
+            </Link>
+            <Link href="/entrar?modo=cadastro&tipo=torcedor" className="botao-secundario">
+              Sou torcedor
             </Link>
           </div>
         </div>

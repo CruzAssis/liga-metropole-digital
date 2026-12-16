@@ -3,6 +3,8 @@ import Link from "next/link";
 import { infoDaModalidade, MODALIDADES, modalidadeDe } from "@/lib/modalidades";
 import { NOME_DO_TIPO, STATUS_JOGO, tipoDoRegistro } from "@/lib/regras";
 import { nomeDoSetor } from "@/lib/setores";
+import { redirect } from "next/navigation";
+import { inicioDaConta, minhaConta } from "@/lib/conta";
 import { usuarioAtual } from "@/lib/supabase/server";
 import type { MeuJogo, MeuTime } from "@/lib/tipos";
 
@@ -68,6 +70,22 @@ export default async function Painel() {
   const meusJogos = (jogos ?? []) as MeuJogo[];
 
   if (meusTimes.length === 0) {
+    const conta = await minhaConta(supabase);
+    if (conta.tipo !== "diretor") redirect(inicioDaConta(conta.tipo));
+  }
+
+  const extras = await Promise.all(
+    meusTimes.map(async (t) => {
+      if (t.status !== "approved") return { codigo: null as string | null, elenco: 0 };
+      const [{ data: codigo }, { data: elenco }] = await Promise.all([
+        supabase.rpc("v2_codigo_do_time", { _team_id: t.team_id }),
+        supabase.rpc("v2_elenco", { _team_id: t.team_id }),
+      ]);
+      return { codigo: (codigo as string | null) ?? null, elenco: (elenco ?? []).length };
+    }),
+  );
+
+  if (meusTimes.length === 0) {
     return (
       <div className="cartao flex flex-col items-start gap-4">
         <h1 className="text-2xl font-bold">Inscreva seu time</h1>
@@ -93,7 +111,7 @@ export default async function Painel() {
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-3">
-        {meusTimes.map((time) => {
+        {meusTimes.map((time, i) => {
           const tipo = tipoDoRegistro(time.registration_type);
           const modalidade = infoDaModalidade(modalidadeDe(time.modalidade));
           return (
@@ -113,6 +131,12 @@ export default async function Painel() {
                   {nomeDoSetor(time.zona)}
                 </p>
                 <p className="mt-1 text-sm">{STATUS_TIME[time.status]}</p>
+                {extras[i].codigo && (
+                  <p className="mt-2 text-sm text-suave">
+                    Código do elenco: <span className="font-display text-lg font-bold tracking-widest text-texto">{extras[i].codigo}</span>
+                    {" "}· {extras[i].elenco} {extras[i].elenco === 1 ? "jogador" : "jogadores"} no elenco. Passe o código para os jogadores entrarem pela área do jogador.
+                  </p>
+                )}
               </div>
               {time.status === "approved" && (
                 <Link href={`/app/jogos/novo?time=${time.team_id}`} className="botao">
