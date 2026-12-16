@@ -62,7 +62,7 @@ export default async function Inicio({ searchParams }: Props) {
   const modalidade = modalidadeDe((await searchParams).modalidade);
   const info = infoDaModalidade(modalidade);
   const vagas = await carregarVagas(modalidade);
-  const prazo = new Date(`${FIM_PROMOCAO_FUNDADORES}T23:59:59-03:00`).toLocaleDateString("pt-BR");
+  const prazo = new Date(`${FIM_PROMOCAO_FUNDADORES}T23:59:59-03:00`).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
 
   return (
     <div className="flex flex-col gap-16 py-10">
