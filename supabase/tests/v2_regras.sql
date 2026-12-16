@@ -14,9 +14,10 @@ INSERT INTO public.profiles (id, full_name)
 SELECT id, raw_user_meta_data->>'full_name' FROM auth.users WHERE email LIKE '%@liga.test'
 ON CONFLICT (id) DO NOTHING;
 INSERT INTO public.user_roles (user_id, role) VALUES ('00000000-0000-0000-0000-0000000000a1', 'admin');
-INSERT INTO public.competitions (id, name, season, zona) VALUES
-  ('00000000-0000-0000-0000-00000000c001', 'Teste Norte 2027', 2027, 'norte'),
-  ('00000000-0000-0000-0000-00000000c002', 'Teste Leste 2027', 2027, 'leste');
+INSERT INTO public.competitions (id, name, season, zona, modalidade) VALUES
+  ('00000000-0000-0000-0000-00000000c001', 'Teste Norte 2027', 2027, 'norte', 'campo'),
+  ('00000000-0000-0000-0000-00000000c002', 'Teste Leste 2027', 2027, 'leste', 'campo'),
+  ('00000000-0000-0000-0000-00000000c003', 'Teste Norte Fut 7 2027', 2027, 'norte', 'fut7');
 
 CREATE FUNCTION pg_temp.como(_uid text) RETURNS void LANGUAGE sql AS
 $$ SELECT set_config('request.jwt.claim.sub', _uid, true); $$;
@@ -39,17 +40,24 @@ DECLARE
   _dm text := '00000000-0000-0000-0000-0000000000a2';
   _dv text := '00000000-0000-0000-0000-0000000000a3';
   _dx text := '00000000-0000-0000-0000-0000000000a4';
-  _tm uuid; _tv uuid; _tx uuid;
+  _tm uuid; _tv uuid; _tx uuid; _t7 uuid;
   _j1 uuid; _j2 uuid; _j3 uuid;
   _r record;
 BEGIN
-  -- inscrição: o tipo sai das respostas sobre o campo
+  -- inscrição: o tipo sai de quantas vezes por mês o time tem o campo ou a quadra
   PERFORM pg_temp.como(_dm);
-  _tm := public.v2_inscrever_time('Mandante FC', 'norte', 4::smallint, 'Vila Medeiros');
+  _tm := public.v2_inscrever_time('Mandante FC', 'norte', 'campo', 4::smallint, 'Vila Medeiros');
   PERFORM pg_temp.como(_dv);
-  _tv := public.v2_inscrever_time('Visitante EC', 'norte', 0::smallint, 'Jaçanã');
+  _tv := public.v2_inscrever_time('Visitante EC', 'norte', 'campo', 0::smallint, 'Jaçanã');
   PERFORM pg_temp.como(_dx);
-  _tx := public.v2_inscrever_time('Misto da Leste', 'leste', 2::smallint, 'Penha');
+  _tx := public.v2_inscrever_time('Misto da Leste', 'leste', 'campo', 2::smallint, 'Penha');
+
+  -- um time por diretor em cada modalidade
+  PERFORM pg_temp.como(_dm);
+  _t7 := public.v2_inscrever_time('Mandante Society', 'norte', 'fut7', 4::smallint, 'Vila Medeiros');
+  PERFORM pg_temp.espera_erro('SELECT public.v2_inscrever_time(''Outro FC'', ''norte'', ''campo'', 0::smallint)', 'nessa modalidade');
+  ASSERT (SELECT modalidade FROM public.teams WHERE id = _t7) = 'fut7';
+  ASSERT (SELECT modalidade FROM public.teams WHERE id = _tm) = 'campo';
 
   ASSERT (SELECT registration_type FROM public.teams WHERE id = _tm) = 'host';
   ASSERT (SELECT registration_type FROM public.teams WHERE id = _tv) = 'visitor';
@@ -61,6 +69,9 @@ BEGIN
   PERFORM pg_temp.espera_erro(format('SELECT public.v2_aprovar_time(%L, %L)', _tm, '00000000-0000-0000-0000-00000000c001'), 'Só a organização');
 
   PERFORM pg_temp.como(_admin);
+  PERFORM pg_temp.espera_erro(format('SELECT public.v2_aprovar_time(%L, %L)', _t7, '00000000-0000-0000-0000-00000000c001'), 'outra modalidade');
+  PERFORM pg_temp.espera_erro(format('SELECT public.v2_aprovar_time(%L, %L)', _tm, '00000000-0000-0000-0000-00000000c002'), 'outro setor');
+  ASSERT public.v2_aprovar_time(_t7, '00000000-0000-0000-0000-00000000c003') = 'aprovado';
   ASSERT public.v2_aprovar_time(_tm, '00000000-0000-0000-0000-00000000c001') = 'aprovado';
   ASSERT public.v2_aprovar_time(_tv, '00000000-0000-0000-0000-00000000c001') = 'aprovado';
   ASSERT public.v2_aprovar_time(_tx, '00000000-0000-0000-0000-00000000c002') = 'aprovado';
@@ -83,8 +94,10 @@ BEGIN
   PERFORM public.v2_confirmar_placar(_j1, true);
   PERFORM public.v2_avaliar_adversario(_j1, _tv, 5::smallint, 4::smallint, 5::smallint, 5::smallint, 'Campo bom');
 
-  -- o mesmo confronto não se repete no mesmo campo; visitante não é time da casa
+  -- o mesmo confronto não se repete no mesmo campo; visitante não é time da casa;
+  -- times de modalidades diferentes não se enfrentam
   PERFORM pg_temp.como(_dm);
+  PERFORM pg_temp.espera_erro(format('SELECT public.v2_propor_jogo(%L, %L, true, now() + interval ''10 days'', NULL, ''desafio'')', _t7, _tv), 'mesma modalidade');
   PERFORM pg_temp.espera_erro(format('SELECT public.v2_propor_jogo(%L, %L, true, now() + interval ''8 days'', NULL, ''registrado'')', _tm, _tv), 'já foi marcado');
   PERFORM pg_temp.espera_erro(format('SELECT public.v2_propor_jogo(%L, %L, false, now() + interval ''9 days'', NULL, ''registrado'')', _tm, _tv), 'precisa ter campo');
 
@@ -120,9 +133,24 @@ BEGIN
   SELECT * INTO _r FROM public.v2_ranking('leste', 2027::smallint) WHERE team_id = _tx;
   ASSERT _r.jogos = 2 AND _r.wo = 1 AND _r.pontos = -1 AND _r.gols_contra = 5, 'W.O. tira 1 ponto';
 
-  -- fundadores: 30 vagas por ranking em cada setor
+  -- cada modalidade tem o próprio ranking
+  ASSERT NOT EXISTS (SELECT 1 FROM public.v2_ranking('norte', 2027::smallint) WHERE team_id = _t7), 'fut 7 fora do ranking de campo';
+  SELECT * INTO _r FROM public.v2_ranking('norte', 2027::smallint, 'fut7') WHERE team_id = _t7;
+  ASSERT _r.team_id = _t7 AND _r.jogos = 0 AND _r.ranking_tipo = 'mandantes', 'ranking de fut 7 do Norte';
+
+  -- fundadores: 30 vagas por ranking em cada setor e modalidade
+  -- (a promoção vai até 28/02/2027; depois disso ninguém novo vira fundador)
   SELECT * INTO _r FROM public.v2_vagas_fundador() WHERE zona = 'norte' AND ranking_tipo = 'mandantes';
-  ASSERT _r.fundadores >= 1 AND _r.vagas = 30 - _r.fundadores, 'contador de vagas';
+  ASSERT _r.vagas = 30 - _r.fundadores, 'contador de vagas do campo';
+  ASSERT (now() >= timestamptz '2027-03-01 00:00:00-03') OR _r.fundadores >= 1, 'mandante do Norte é fundador';
+  ASSERT (SELECT fundador FROM public.teams WHERE id = _t7) = (now() < timestamptz '2027-03-01 00:00:00-03'), 'fundador no fut 7';
+  SELECT * INTO _r FROM public.v2_vagas_fundador('salao') WHERE zona = 'norte' AND ranking_tipo = 'mandantes';
+  ASSERT _r.fundadores = 0 AND _r.vagas = 30, 'salão sem fundadores';
+
+  -- lista de adversários por modalidade
+  ASSERT EXISTS (SELECT 1 FROM public.v2_times_do_setor('norte', 'fut7') WHERE team_id = _t7), 'fut 7 na lista de fut 7';
+  ASSERT NOT EXISTS (SELECT 1 FROM public.v2_times_do_setor('norte', 'fut7') WHERE team_id IN (_tm, _tv)), 'campo fora da lista de fut 7';
+  ASSERT (SELECT count(*) FROM public.v2_times_do_setor('norte') WHERE team_id IN (_tm, _tv, _t7)) = 2, 'campo do Norte: mandante e visitante';
 
   RAISE NOTICE 'v2_regras: todos os testes passaram';
 END $$;

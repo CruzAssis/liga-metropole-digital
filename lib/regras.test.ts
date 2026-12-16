@@ -7,9 +7,10 @@ import {
   ordenarRanking,
   pontos,
   rankingDoTipo,
-  tipoPorFinsDeSemana,
+  tipoPorMandos,
   type LinhaRanking,
 } from "./regras";
+import { modalidadeDe, nomeDaModalidade } from "./modalidades";
 
 function linha(nome: string, p: Partial<LinhaRanking> = {}): LinhaRanking {
   const base = { vitorias: 0, empates: 0, derrotas: 0, gols_pro: 0, gols_contra: 0, wo: 0, jogos: 0, fair_play: 0 };
@@ -28,12 +29,13 @@ function linha(nome: string, p: Partial<LinhaRanking> = {}): LinhaRanking {
 }
 
 describe("tipo de time", () => {
-  test("pelo número de fins de semana com campo", () => {
-    expect(tipoPorFinsDeSemana(4)).toBe("mandante");
-    expect(tipoPorFinsDeSemana(3)).toBe("misto");
-    expect(tipoPorFinsDeSemana(1)).toBe("misto");
-    expect(tipoPorFinsDeSemana(0)).toBe("visitante");
-    expect(() => tipoPorFinsDeSemana(5)).toThrow();
+  test("pelo número de vezes por mês com campo ou quadra", () => {
+    expect(tipoPorMandos(4)).toBe("mandante");
+    expect(tipoPorMandos(3)).toBe("misto");
+    expect(tipoPorMandos(2)).toBe("misto");
+    expect(tipoPorMandos(1)).toBe("misto");
+    expect(tipoPorMandos(0)).toBe("visitante");
+    expect(() => tipoPorMandos(5)).toThrow();
   });
 
   test("misto joga no ranking de mandantes", () => {
@@ -109,5 +111,20 @@ describe("chaveamento", () => {
     expect(jogos).toHaveLength(4);
     expect(jogos[0].casa.nome).toBe("T1");
     expect(jogos[0].fora.nome).toBe("T8");
+  });
+});
+
+describe("modalidades", () => {
+  test("parâmetro inválido vira campo", () => {
+    expect(modalidadeDe("fut7")).toBe("fut7");
+    expect(modalidadeDe(["salao"])).toBe("salao");
+    expect(modalidadeDe("futebol")).toBe("campo");
+    expect(modalidadeDe(undefined)).toBe("campo");
+  });
+
+  test("nome para a tela", () => {
+    expect(nomeDaModalidade("salao")).toBe("Salão");
+    expect(nomeDaModalidade("fut7")).toBe("Fut 7");
+    expect(nomeDaModalidade(null)).toBe("Campo");
   });
 });

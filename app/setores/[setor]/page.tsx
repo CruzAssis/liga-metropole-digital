@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { supabaseConfigurado } from "@/lib/env";
+import { infoDaModalidade, MODALIDADES, modalidadeDe, type Modalidade } from "@/lib/modalidades";
 import { classificados, MINIMO_JOGOS_2A_FASE, ordenarRanking } from "@/lib/regras";
 import { SETORES, setorPorSlug, TEMPORADA_ATUAL } from "@/lib/setores";
 import { criarClienteServidor } from "@/lib/supabase/server";
@@ -9,18 +10,30 @@ import type { LinhaRankingBanco } from "@/lib/tipos";
 
 export const dynamic = "force-dynamic";
 
-type Props = { params: Promise<{ setor: string }> };
+type Props = {
+  params: Promise<{ setor: string }>;
+  searchParams: Promise<{ modalidade?: string | string[] }>;
+};
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const setor = setorPorSlug((await params).setor);
-  return { title: setor ? `Ranking ${setor.nome}` : "Ranking" };
+  const modalidade = infoDaModalidade(modalidadeDe((await searchParams).modalidade));
+  return { title: setor ? `Ranking ${setor.nome} · ${modalidade.nome}` : "Ranking" };
 }
 
-async function carregarRanking(zona: string): Promise<LinhaRankingBanco[] | null> {
+function linkDoRanking(slug: string, modalidade: Modalidade) {
+  return modalidade === "campo" ? `/setores/${slug}` : `/setores/${slug}?modalidade=${modalidade}`;
+}
+
+async function carregarRanking(zona: string, modalidade: Modalidade): Promise<LinhaRankingBanco[] | null> {
   if (!supabaseConfigurado()) return null;
   try {
     const supabase = await criarClienteServidor();
-    const { data, error } = await supabase.rpc("v2_ranking", { _zona: zona, _temporada: TEMPORADA_ATUAL });
+    const { data, error } = await supabase.rpc("v2_ranking", {
+      _zona: zona,
+      _temporada: TEMPORADA_ATUAL,
+      _modalidade: modalidade,
+    });
     if (error) return null;
     return (data ?? []) as LinhaRankingBanco[];
   } catch {
@@ -100,10 +113,12 @@ function Tabela({ titulo, linhas }: { titulo: string; linhas: LinhaRankingBanco[
   );
 }
 
-export default async function PaginaSetor({ params }: Props) {
+export default async function PaginaSetor({ params, searchParams }: Props) {
   const setor = setorPorSlug((await params).setor);
   if (!setor) notFound();
-  const linhas = await carregarRanking(setor.zona);
+  const modalidade = modalidadeDe((await searchParams).modalidade);
+  const info = infoDaModalidade(modalidade);
+  const linhas = await carregarRanking(setor.zona, modalidade);
 
   return (
     <div className="flex flex-col gap-6 py-10">
@@ -111,17 +126,33 @@ export default async function PaginaSetor({ params }: Props) {
         <Link href="/#setores" className="text-sm text-suave hover:text-texto">
           ← Todos os setores
         </Link>
-        <h1 className="text-3xl font-bold">Liga Metrópole {setor.nome}</h1>
+        <h1 className="text-3xl font-bold">
+          Liga Metrópole {setor.nome} <span className="text-suave">· {info.nome}</span>
+        </h1>
         <p className="text-suave">
-          Temporada {TEMPORADA_ATUAL}. Todo jogo entre times da Liga vale ponto, inclusive contra times de outros
-          setores. Em azul, quem estaria na 2ª fase hoje (mínimo de {MINIMO_JOGOS_2A_FASE} jogos).
+          Temporada {TEMPORADA_ATUAL}, {info.nome.toLowerCase()} ({info.detalhe}). Todo jogo entre times da Liga na
+          mesma modalidade vale ponto, inclusive contra times de outros setores. Em azul, quem estaria na 2ª fase hoje
+          (mínimo de {MINIMO_JOGOS_2A_FASE} jogos).
         </p>
-        <nav className="flex flex-wrap gap-2">
+        <nav aria-label="Modalidade" className="flex flex-wrap gap-2">
+          {MODALIDADES.map((m) => (
+            <Link
+              key={m.slug}
+              href={linkDoRanking(setor.slug, m.slug)}
+              className={m.slug === modalidade ? "selo border-azul bg-azul text-white" : "selo text-suave hover:text-texto"}
+            >
+              {m.nome}
+            </Link>
+          ))}
+        </nav>
+        <nav aria-label="Setor" className="flex flex-wrap gap-2">
           {SETORES.map((s) => (
             <Link
               key={s.slug}
-              href={`/setores/${s.slug}`}
-              className={s.slug === setor.slug ? "selo border-azul bg-azul text-white" : "selo text-suave hover:text-texto"}
+              href={linkDoRanking(s.slug, modalidade)}
+              className={
+                s.slug === setor.slug ? "selo border-azul-claro text-texto" : "selo text-suave hover:text-texto"
+              }
             >
               {s.nome}
             </Link>

@@ -9,21 +9,25 @@ export const PONTOS = { vitoria: 3, empate: 1, derrota: 0, wo: -1 } as const;
 export const MINIMO_JOGOS_2A_FASE = 6;
 export const TETO_SERIE_A = 60;
 export const VAGAS_FUNDADOR = 30;
-export const FILA_PARA_SERIE_B = 12;
-export const MAX_JOGOS_POR_FIM_DE_SEMANA = 2;
+export const MAX_JOGOS_POR_SEMANA = 2;
 export const FIM_PROMOCAO_FUNDADORES = "2027-02-28";
+/** Mensalidade por time em 2027, em reais. Quem entra até 28/02 não paga inscrição. */
+export const MENSALIDADE_2027 = 99;
 
-/** Pela resposta "em quantos fins de semana por mês o time tem campo" (0 a 4). */
-export function tipoPorFinsDeSemana(finsDeSemana: number): TipoTime {
-  if (!Number.isInteger(finsDeSemana) || finsDeSemana < 0 || finsDeSemana > 4) {
-    throw new RangeError("Informe de 0 a 4 fins de semana por mês.");
+/**
+ * Pela resposta "quantas vezes por mês o time tem o campo ou a quadra" (0 a 4):
+ * 4 = mandante; 1 a 3 = misto (em geral, divide o campo com outro time); 0 = visitante.
+ */
+export function tipoPorMandos(mandosPorMes: number): TipoTime {
+  if (!Number.isInteger(mandosPorMes) || mandosPorMes < 0 || mandosPorMes > 4) {
+    throw new RangeError("Informe de 0 a 4 vezes por mês.");
   }
-  if (finsDeSemana === 4) return "mandante";
-  if (finsDeSemana >= 1) return "misto";
+  if (mandosPorMes === 4) return "mandante";
+  if (mandosPorMes >= 1) return "misto";
   return "visitante";
 }
 
-/** Caminho 1 do plano: o misto joga no ranking de mandantes. */
+/** Recomendação do plano: o misto joga no ranking de mandantes. */
 export function rankingDoTipo(tipo: TipoTime): RankingTipo {
   return tipo === "visitante" ? "visitantes" : "mandantes";
 }

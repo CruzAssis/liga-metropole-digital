@@ -1,19 +1,23 @@
--- Liga Metrópole SP v2 — temporada o ano todo, 5 setores, 3 tipos de time.
+-- Liga Metrópole SP v2 — temporada o ano todo, 5 setores, 3 modalidades, 3 tipos de time.
 --
--- Migração ADITIVA: não apaga, não renomeia e não muda o significado de nada
--- que o app atual usa. O app antigo continua funcionando enquanto o v2 é
--- construído. Rodar DEPOIS de fazer a cópia de segurança do banco.
+-- Migração quase toda ADITIVA: não apaga dados, não renomeia colunas e não muda
+-- o significado de nada que o app atual usa. A única troca é de regra: "um time
+-- por diretor" vira "um time por diretor em cada modalidade" (seção 2). Rodar
+-- DEPOIS de fazer a cópia de segurança do banco.
 --
 -- Regras que este arquivo implementa (plano "Liga Metrópole SP — Plano 2027"):
+--   * modalidades: campo (futebol de 11), fut 7 (society) e salão (futsal);
+--     um time só joga contra times da mesma modalidade;
 --   * todo jogo entre dois times da Liga vale ponto, inclusive entre setores;
---   * cada time pontua no ranking do próprio setor (zona) e tipo;
---   * tipos: mandante (host), misto (mixed) e visitante (visitor);
---     misto joga no ranking de mandantes (caminho 1 do plano, ainda em aberto);
+--   * cada time pontua no ranking do próprio setor (zona), modalidade e tipo;
+--   * tipos pela resposta "quantas vezes por mês o time tem o campo ou a quadra":
+--     4 = mandante (host), 1 a 3 = misto (mixed), 0 = visitante (visitor);
+--     misto joga no ranking de mandantes (recomendação do plano, ainda em aberto);
 --   * ranking por pontos (3/1/0, W.O. = derrota por 3x0 e -1 ponto);
 --   * jogo só vale com check-in e placar confirmado;
---   * o mesmo confronto vale no máximo 2 vezes no ano, uma em cada campo;
---   * no máximo 2 jogos por fim de semana por time;
---   * Times Fundadores: 30 vagas por ranking em cada setor.
+--   * o mesmo confronto vale no máximo 2 vezes no ano, uma em cada campo ou quadra;
+--   * no máximo 2 jogos por semana por time;
+--   * Times Fundadores: 30 vagas por ranking em cada setor e modalidade.
 
 -- ---------------------------------------------------------------------------
 -- 1. Setor Guarulhos
@@ -21,17 +25,35 @@
 ALTER TYPE public.zona_enum ADD VALUE IF NOT EXISTS 'guarulhos';
 
 -- ---------------------------------------------------------------------------
--- 2. Times: tipo misto, setor, campo e fundador
+-- 2. Times: modalidade, tipo misto, setor, mando e fundador
 -- ---------------------------------------------------------------------------
+DO $$
+BEGIN
+  CREATE TYPE public.modalidade_enum AS ENUM ('campo', 'fut7', 'salao');
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+
+-- Tudo o que já existe é futebol de campo.
+ALTER TABLE public.teams
+  ADD COLUMN IF NOT EXISTS modalidade public.modalidade_enum NOT NULL DEFAULT 'campo';
+ALTER TABLE public.competitions
+  ADD COLUMN IF NOT EXISTS modalidade public.modalidade_enum NOT NULL DEFAULT 'campo';
+
+-- Um time por diretor em cada modalidade (antes: um time por diretor).
+DROP INDEX IF EXISTS public.idx_teams_one_per_manager;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_teams_one_per_manager_modalidade
+  ON public.teams (manager_id, modalidade);
+
 ALTER TABLE public.teams DROP CONSTRAINT IF EXISTS teams_registration_type_check;
 ALTER TABLE public.teams
   ADD CONSTRAINT teams_registration_type_check
   CHECK (registration_type IN ('host', 'mixed', 'visitor'));
 
+-- mandos_por_mes: quantas vezes por mês o time tem o campo ou a quadra (0 a 4).
 ALTER TABLE public.teams
   ADD COLUMN IF NOT EXISTS zona public.zona_enum,
-  ADD COLUMN IF NOT EXISTS campo_fins_de_semana smallint
-    CHECK (campo_fins_de_semana BETWEEN 0 AND 4),
+  ADD COLUMN IF NOT EXISTS mandos_por_mes smallint
+    CHECK (mandos_por_mes BETWEEN 0 AND 4),
   ADD COLUMN IF NOT EXISTS fundador boolean NOT NULL DEFAULT false,
   ADD COLUMN IF NOT EXISTS fundador_em timestamptz;
 
@@ -51,7 +73,7 @@ UPDATE public.teams t
    AND t.zona IS NULL
    AND c.zona IS NOT NULL;
 
-CREATE INDEX IF NOT EXISTS idx_teams_zona_ranking ON public.teams (zona, ranking_tipo, status);
+CREATE INDEX IF NOT EXISTS idx_teams_zona_ranking ON public.teams (zona, modalidade, ranking_tipo, status);
 
 -- ---------------------------------------------------------------------------
 -- 3. Jogos: origem, proposta, check-in e temporada
@@ -91,7 +113,7 @@ CREATE INDEX IF NOT EXISTS idx_matches_temporada_host ON public.matches (tempora
 CREATE INDEX IF NOT EXISTS idx_matches_temporada_visitor ON public.matches (temporada, visitor_team_id);
 
 -- ---------------------------------------------------------------------------
--- 4. Data livre: o mandante ou o misto publica um horário vago do campo
+-- 4. Data livre: o mandante ou o misto publica um horário vago do campo ou da quadra
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.open_slots (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -210,6 +232,7 @@ RETURNS TABLE (
   registration_type text,
   ranking_tipo text,
   zona public.zona_enum,
+  modalidade public.modalidade_enum,
   status text,
   fundador boolean
 )
@@ -217,7 +240,8 @@ LANGUAGE sql
 STABLE SECURITY DEFINER
 SET search_path TO 'public'
 AS $$
-  SELECT t.id, t.name, t.logo_url, t.registration_type, t.ranking_tipo, t.zona, t.status, t.fundador
+  SELECT t.id, t.name, t.logo_url, t.registration_type, t.ranking_tipo, t.zona, t.modalidade,
+         t.status, t.fundador
     FROM public.teams t
    WHERE public.v2_e_diretor(t.id)
    ORDER BY t.created_at;
@@ -227,7 +251,8 @@ $$;
 CREATE OR REPLACE FUNCTION public.v2_inscrever_time(
   _nome text,
   _zona public.zona_enum,
-  _campo_fins_de_semana smallint,
+  _modalidade public.modalidade_enum,
+  _mandos_por_mes smallint,
   _bairro text DEFAULT NULL
 )
 RETURNS uuid
@@ -245,26 +270,29 @@ BEGIN
   IF coalesce(trim(_nome), '') = '' THEN
     RAISE EXCEPTION 'Informe o nome do time.';
   END IF;
-  IF _zona::text = 'centro' THEN
+  IF _zona IS NULL OR _zona::text = 'centro' THEN
     RAISE EXCEPTION 'Escolha um dos 5 setores: norte, sul, leste, oeste ou guarulhos.';
   END IF;
-  IF _campo_fins_de_semana IS NULL OR _campo_fins_de_semana NOT BETWEEN 0 AND 4 THEN
-    RAISE EXCEPTION 'Informe em quantos fins de semana por mês o time tem campo (0 a 4).';
+  IF _modalidade IS NULL THEN
+    RAISE EXCEPTION 'Escolha a modalidade: campo, fut 7 ou salão.';
   END IF;
-  IF EXISTS (SELECT 1 FROM public.teams WHERE manager_id = auth.uid()) THEN
-    RAISE EXCEPTION 'Você já é responsável por um time.';
+  IF _mandos_por_mes IS NULL OR _mandos_por_mes NOT BETWEEN 0 AND 4 THEN
+    RAISE EXCEPTION 'Informe quantas vezes por mês o time tem o campo ou a quadra (0 a 4).';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.teams WHERE manager_id = auth.uid() AND modalidade = _modalidade) THEN
+    RAISE EXCEPTION 'Você já é responsável por um time nessa modalidade.';
   END IF;
 
   _tipo := CASE
-             WHEN _campo_fins_de_semana >= 4 THEN 'host'
-             WHEN _campo_fins_de_semana >= 1 THEN 'mixed'
+             WHEN _mandos_por_mes >= 4 THEN 'host'
+             WHEN _mandos_por_mes >= 1 THEN 'mixed'
              ELSE 'visitor'
            END;
 
   INSERT INTO public.teams (name, short_name, manager_id, registration_type, status,
-                            zona, campo_fins_de_semana, bairro)
+                            zona, modalidade, mandos_por_mes, bairro)
   VALUES (trim(_nome), left(trim(_nome), 24), auth.uid(), _tipo, 'pending',
-          _zona, _campo_fins_de_semana, nullif(trim(_bairro), ''))
+          _zona, _modalidade, _mandos_por_mes, nullif(trim(_bairro), ''))
   RETURNING id INTO _id;
 
   RETURN _id;
@@ -272,7 +300,8 @@ END;
 $$;
 
 -- Aprovação pela organização: marca fundador enquanto houver vaga e manda para a
--- fila quando o ranking do setor estiver cheio (teto de 60 na Série A).
+-- fila quando o ranking do setor estiver cheio (teto de 60 na Série A). Cada
+-- ranking = setor + modalidade + tipo.
 CREATE OR REPLACE FUNCTION public.v2_aprovar_time(_team_id uuid, _competition_id uuid)
 RETURNS text
 LANGUAGE plpgsql
@@ -281,6 +310,7 @@ SET search_path TO 'public'
 AS $$
 DECLARE
   _t public.teams%ROWTYPE;
+  _c public.competitions%ROWTYPE;
   _no_ranking int;
   _fundadores int;
 BEGIN
@@ -293,9 +323,20 @@ BEGIN
     RAISE EXCEPTION 'Time não encontrado.';
   END IF;
 
+  SELECT * INTO _c FROM public.competitions WHERE id = _competition_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Competição não encontrada.';
+  END IF;
+  IF _c.modalidade <> _t.modalidade THEN
+    RAISE EXCEPTION 'Essa competição é de outra modalidade.';
+  END IF;
+  IF _c.zona IS NOT NULL AND _c.zona <> _t.zona THEN
+    RAISE EXCEPTION 'Essa competição é de outro setor.';
+  END IF;
+
   SELECT count(*) INTO _no_ranking
     FROM public.teams
-   WHERE zona = _t.zona AND ranking_tipo = _t.ranking_tipo
+   WHERE zona = _t.zona AND modalidade = _t.modalidade AND ranking_tipo = _t.ranking_tipo
      AND status = 'approved' AND serie = 'A' AND id <> _team_id;
 
   IF _no_ranking >= 60 THEN
@@ -305,7 +346,8 @@ BEGIN
 
   SELECT count(*) INTO _fundadores
     FROM public.teams
-   WHERE zona = _t.zona AND ranking_tipo = _t.ranking_tipo AND fundador;
+   WHERE zona = _t.zona AND modalidade = _t.modalidade AND ranking_tipo = _t.ranking_tipo
+     AND fundador;
 
   UPDATE public.teams
      SET status = 'approved',
@@ -357,6 +399,10 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.teams WHERE id = _adversario AND status = 'approved') THEN
     RAISE EXCEPTION 'Esse adversário não está na Liga.';
   END IF;
+  IF (SELECT modalidade FROM public.teams WHERE id = _meu_time)
+     IS DISTINCT FROM (SELECT modalidade FROM public.teams WHERE id = _adversario) THEN
+    RAISE EXCEPTION 'Os dois times precisam ser da mesma modalidade.';
+  END IF;
   IF _quando IS NULL OR _quando < now() - interval '7 days' THEN
     RAISE EXCEPTION 'Informe a data do jogo.';
   END IF;
@@ -365,7 +411,7 @@ BEGIN
   _visitor := CASE WHEN _sou_mandante THEN _adversario ELSE _meu_time END;
 
   IF EXISTS (SELECT 1 FROM public.teams WHERE id = _host AND registration_type = 'visitor') THEN
-    RAISE EXCEPTION 'O time da casa precisa ter campo (mandante ou misto).';
+    RAISE EXCEPTION 'O time da casa precisa ter campo ou quadra (mandante ou misto).';
   END IF;
 
   SELECT competition_id INTO _comp FROM public.teams WHERE id = _host;
@@ -374,7 +420,7 @@ BEGIN
   END IF;
   SELECT season INTO _season FROM public.competitions WHERE id = _comp;
 
-  -- O mesmo confronto vale no máximo 2 vezes no ano, uma em cada campo.
+  -- O mesmo confronto vale no máximo 2 vezes no ano, uma em cada campo ou quadra.
   IF EXISTS (
     SELECT 1 FROM public.matches
      WHERE temporada = _season AND stage = 'group'
@@ -384,7 +430,7 @@ BEGIN
     RAISE EXCEPTION 'Esse confronto já foi marcado neste campo nesta temporada.';
   END IF;
 
-  -- No máximo 2 jogos por fim de semana para cada time.
+  -- No máximo 2 jogos por semana para cada time.
   IF (
     SELECT count(*) FROM public.matches
      WHERE temporada = _season AND stage = 'group' AND status <> 'cancelled'
@@ -597,9 +643,13 @@ BEGIN
 END;
 $$;
 
--- Ranking de um setor numa temporada. Público (site). Só jogos da 1ª fase com
--- check-in e placar confirmado; W.O. = derrota por 3x0 e -1 ponto para quem faltou.
-CREATE OR REPLACE FUNCTION public.v2_ranking(_zona public.zona_enum, _temporada smallint)
+-- Ranking de um setor numa temporada e modalidade. Público (site). Só jogos da 1ª
+-- fase com check-in e placar confirmado; W.O. = derrota por 3x0 e -1 ponto para quem faltou.
+CREATE OR REPLACE FUNCTION public.v2_ranking(
+  _zona public.zona_enum,
+  _temporada smallint,
+  _modalidade public.modalidade_enum DEFAULT 'campo'
+)
 RETURNS TABLE (
   team_id uuid,
   nome text,
@@ -686,12 +736,13 @@ AS $$
     LEFT JOIN soma s ON s.team_id = t.id
     LEFT JOIN reputacao r ON r.team_id = t.id
    WHERE t.zona = _zona
+     AND t.modalidade = _modalidade
      AND t.status = 'approved'
      AND t.serie = 'A';
 $$;
 
--- Contador público de vagas de fundador por setor e ranking.
-CREATE OR REPLACE FUNCTION public.v2_vagas_fundador()
+-- Contador público de vagas de fundador por setor e ranking, numa modalidade.
+CREATE OR REPLACE FUNCTION public.v2_vagas_fundador(_modalidade public.modalidade_enum DEFAULT 'campo')
 RETURNS TABLE (zona text, ranking_tipo text, fundadores int, vagas int)
 LANGUAGE sql
 STABLE SECURITY DEFINER
@@ -704,12 +755,16 @@ AS $$
     FROM (VALUES ('norte'), ('sul'), ('leste'), ('oeste'), ('guarulhos')) AS z (zona)
    CROSS JOIN (VALUES ('mandantes'), ('visitantes')) AS r (tipo)
     LEFT JOIN public.teams t
-      ON t.zona::text = z.zona AND t.ranking_tipo = r.tipo AND t.fundador
+      ON t.zona::text = z.zona AND t.ranking_tipo = r.tipo AND t.modalidade = _modalidade
+     AND t.fundador
    GROUP BY z.zona, r.tipo;
 $$;
 
--- Lista pública de times aprovados de um setor (para escolher adversário).
-CREATE OR REPLACE FUNCTION public.v2_times_do_setor(_zona public.zona_enum)
+-- Lista pública de times aprovados de um setor numa modalidade (para escolher adversário).
+CREATE OR REPLACE FUNCTION public.v2_times_do_setor(
+  _zona public.zona_enum,
+  _modalidade public.modalidade_enum DEFAULT 'campo'
+)
 RETURNS TABLE (team_id uuid, nome text, escudo text, ranking_tipo text, registration_type text, bairro text)
 LANGUAGE sql
 STABLE SECURITY DEFINER
@@ -717,7 +772,7 @@ SET search_path TO 'public'
 AS $$
   SELECT t.id, t.name, t.logo_url, t.ranking_tipo, t.registration_type, t.bairro
     FROM public.teams t
-   WHERE t.zona = _zona AND t.status = 'approved'
+   WHERE t.zona = _zona AND t.modalidade = _modalidade AND t.status = 'approved'
    ORDER BY t.name;
 $$;
 
@@ -760,7 +815,7 @@ $$;
 -- Permissões: tudo fechado por padrão, abrindo só o necessário.
 REVOKE EXECUTE ON FUNCTION public.v2_e_diretor(uuid) FROM anon, PUBLIC;
 REVOKE EXECUTE ON FUNCTION public.v2_meus_times() FROM anon, PUBLIC;
-REVOKE EXECUTE ON FUNCTION public.v2_inscrever_time(text, public.zona_enum, smallint, text) FROM anon, PUBLIC;
+REVOKE EXECUTE ON FUNCTION public.v2_inscrever_time(text, public.zona_enum, public.modalidade_enum, smallint, text) FROM anon, PUBLIC;
 REVOKE EXECUTE ON FUNCTION public.v2_aprovar_time(uuid, uuid) FROM anon, PUBLIC;
 REVOKE EXECUTE ON FUNCTION public.v2_propor_jogo(uuid, uuid, boolean, timestamptz, text, text) FROM anon, PUBLIC;
 REVOKE EXECUTE ON FUNCTION public.v2_responder_convite(uuid, boolean) FROM anon, PUBLIC;
@@ -773,7 +828,7 @@ REVOKE EXECUTE ON FUNCTION public.v2_meus_jogos() FROM anon, PUBLIC;
 
 GRANT EXECUTE ON FUNCTION public.v2_e_diretor(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.v2_meus_times() TO authenticated;
-GRANT EXECUTE ON FUNCTION public.v2_inscrever_time(text, public.zona_enum, smallint, text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.v2_inscrever_time(text, public.zona_enum, public.modalidade_enum, smallint, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.v2_aprovar_time(uuid, uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.v2_propor_jogo(uuid, uuid, boolean, timestamptz, text, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.v2_responder_convite(uuid, boolean) TO authenticated;
@@ -785,6 +840,6 @@ GRANT EXECUTE ON FUNCTION public.v2_avaliar_adversario(uuid, uuid, smallint, sma
 GRANT EXECUTE ON FUNCTION public.v2_meus_jogos() TO authenticated;
 
 -- Públicas: ranking, vagas de fundador e lista de times do setor.
-GRANT EXECUTE ON FUNCTION public.v2_ranking(public.zona_enum, smallint) TO anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.v2_vagas_fundador() TO anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.v2_times_do_setor(public.zona_enum) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.v2_ranking(public.zona_enum, smallint, public.modalidade_enum) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.v2_vagas_fundador(public.modalidade_enum) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.v2_times_do_setor(public.zona_enum, public.modalidade_enum) TO anon, authenticated;

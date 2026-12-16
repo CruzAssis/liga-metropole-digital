@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { infoDaModalidade, MODALIDADES, modalidadeDe } from "@/lib/modalidades";
 import { NOME_DO_TIPO, STATUS_JOGO, tipoDoRegistro } from "@/lib/regras";
 import { nomeDoSetor } from "@/lib/setores";
 import { usuarioAtual } from "@/lib/supabase/server";
@@ -81,33 +82,52 @@ export default async function Painel() {
     );
   }
 
-  const time = meusTimes[0];
-  const tipo = tipoDoRegistro(time.registration_type);
   const convites = meusJogos.filter((j) => j.status === "proposed" && !j.proposto_por_mim);
   const aguardando = meusJogos.filter((j) => j.status === "proposed" && j.proposto_por_mim);
   const proximos = meusJogos.filter((j) => ["scheduled", "live"].includes(j.status));
   const paraConfirmar = meusJogos.filter((j) => j.status === "awaiting_confirmation");
   const encerrados = meusJogos.filter((j) => ["confirmed", "closed", "disputed", "wo_host", "wo_visitor"].includes(j.status));
 
+  const podeInscreverOutro = meusTimes.length < MODALIDADES.length;
+
   return (
     <div className="flex flex-col gap-8">
-      <section className="cartao flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold">
-            {time.nome}
-            {time.fundador && <span className="selo ml-3 border-azul/60 align-middle text-azul-claro">Fundador</span>}
-          </h1>
-          <p className="mt-1 text-suave">
-            {NOME_DO_TIPO[tipo]} · Ranking de {time.ranking_tipo} · Setor {nomeDoSetor(time.zona)}
-          </p>
-          <p className="mt-1 text-sm">{STATUS_TIME[time.status]}</p>
-        </div>
-        {time.status === "approved" && (
-          <Link href="/app/jogos/novo" className="botao">
-            Marcar jogo
+      <div className="flex flex-col gap-3">
+        {meusTimes.map((time) => {
+          const tipo = tipoDoRegistro(time.registration_type);
+          const modalidade = infoDaModalidade(modalidadeDe(time.modalidade));
+          return (
+            <section
+              key={time.team_id}
+              className="cartao flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div>
+                <h1 className="text-2xl font-bold">
+                  {time.nome}
+                  {time.fundador && (
+                    <span className="selo ml-3 border-azul/60 align-middle text-azul-claro">Fundador</span>
+                  )}
+                </h1>
+                <p className="mt-1 text-suave">
+                  {modalidade.nome} · {NOME_DO_TIPO[tipo]} · Ranking de {time.ranking_tipo} · Setor{" "}
+                  {nomeDoSetor(time.zona)}
+                </p>
+                <p className="mt-1 text-sm">{STATUS_TIME[time.status]}</p>
+              </div>
+              {time.status === "approved" && (
+                <Link href={`/app/jogos/novo?time=${time.team_id}`} className="botao">
+                  Marcar jogo
+                </Link>
+              )}
+            </section>
+          );
+        })}
+        {podeInscreverOutro && (
+          <Link href="/app/inscrever" className="text-sm text-azul-claro hover:underline">
+            Inscrever um time em outra modalidade →
           </Link>
         )}
-      </section>
+      </div>
 
       <Grupo titulo="Convites para responder" jogos={convites} />
       <Grupo titulo="Placar para lançar ou confirmar" jogos={paraConfirmar} />

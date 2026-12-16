@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import type { EstadoForm } from "@/components/Formulario";
+import { ehModalidade } from "@/lib/modalidades";
 import { SETORES } from "@/lib/setores";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { mensagemDeErro } from "@/lib/tipos";
@@ -9,18 +10,23 @@ import { mensagemDeErro } from "@/lib/tipos";
 export async function inscreverTime(_: EstadoForm, dados: FormData): Promise<EstadoForm> {
   const nome = String(dados.get("nome") ?? "").trim();
   const zona = String(dados.get("zona") ?? "");
-  const fins = Number(dados.get("fins"));
+  const modalidade = String(dados.get("modalidade") ?? "");
+  const mandos = Number(dados.get("mandos"));
   const bairro = String(dados.get("bairro") ?? "").trim();
 
   if (!nome) return { erro: "Informe o nome do time." };
+  if (!ehModalidade(modalidade)) return { erro: "Escolha a modalidade: campo, fut 7 ou salão." };
   if (!SETORES.some((s) => s.zona === zona)) return { erro: "Escolha o setor do time." };
-  if (!Number.isInteger(fins) || fins < 0 || fins > 4) return { erro: "Diga em quantos fins de semana vocês têm campo." };
+  if (!Number.isInteger(mandos) || mandos < 0 || mandos > 4) {
+    return { erro: "Diga com que frequência vocês têm o campo ou a quadra." };
+  }
 
   const supabase = await criarClienteServidor();
   const { error } = await supabase.rpc("v2_inscrever_time", {
     _nome: nome,
     _zona: zona,
-    _campo_fins_de_semana: fins,
+    _modalidade: modalidade,
+    _mandos_por_mes: mandos,
     _bairro: bairro || null,
   });
   if (error) return { erro: mensagemDeErro(error) };

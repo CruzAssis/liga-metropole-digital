@@ -7,6 +7,7 @@ export interface MeuTime {
   registration_type: "host" | "mixed" | "visitor";
   ranking_tipo: "mandantes" | "visitantes";
   zona: string | null;
+  modalidade: "campo" | "fut7" | "salao";
   status: "pending" | "approved" | "rejected" | "waitlist";
   fundador: boolean;
 }
