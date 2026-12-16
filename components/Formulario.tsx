@@ -8,8 +8,18 @@ export type EstadoForm = { erro?: string; ok?: string } | undefined;
 export function BotaoEnviar({ children, className = "botao" }: { children: ReactNode; className?: string }) {
   const { pending } = useFormStatus();
   return (
-    <button type="submit" className={className} disabled={pending}>
-      {pending ? "Enviando…" : children}
+    <button type="submit" className={`${className} min-h-12 w-full text-base`} disabled={pending} aria-busy={pending}>
+      {pending ? (
+        <>
+          <span
+            aria-hidden="true"
+            className="size-4 shrink-0 animate-spin rounded-full border-2 border-white/40 border-t-white"
+          />
+          Enviando…
+        </>
+      ) : (
+        children
+      )}
     </button>
   );
 }
@@ -29,12 +39,18 @@ export function Formulario({
     <form action={enviar} className={className}>
       {children}
       {estado?.erro && (
-        <p role="alert" className="rounded-xl border border-erro/40 bg-erro/10 px-4 py-3 text-sm text-erro">
+        <p
+          role="alert"
+          className="rounded-xl border border-erro/40 border-l-4 border-l-erro bg-erro/10 px-4 py-3.5 text-sm leading-relaxed font-medium text-erro"
+        >
           {estado.erro}
         </p>
       )}
       {estado?.ok && (
-        <p role="status" className="rounded-xl border border-verde/40 bg-verde/10 px-4 py-3 text-sm text-verde">
+        <p
+          role="status"
+          className="rounded-xl border border-verde/40 border-l-4 border-l-verde bg-verde/10 px-4 py-3.5 text-sm leading-relaxed font-medium text-verde"
+        >
           {estado.ok}
         </p>
       )}

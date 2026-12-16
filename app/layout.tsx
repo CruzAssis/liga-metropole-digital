@@ -8,12 +8,13 @@ export const metadata: Metadata = {
     template: "%s · Liga Metrópole SP",
   },
   description:
-    "Mandantes e visitantes de 5 setores de São Paulo: todo jogo entre times da Liga vale ponto, com mata-mata e final no fim do ano.",
+    "Mandantes e visitantes de 5 setores de São Paulo: todo jogo entre times da Liga vale ponto, com mata-mata e final no fim do ano. Inscrições abertas no Setor Norte; abertura em 07/03/2027.",
   icons: { icon: "/favicon.png", apple: "/icons/icon-192.png" },
 };
 
 export const viewport: Viewport = {
   themeColor: "#090d14",
+  colorScheme: "dark",
   width: "device-width",
   initialScale: 1,
 };
@@ -22,8 +23,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="pt-BR">
       <body className="min-h-dvh">
+        <a href="#conteudo" className="pular-conteudo">
+          Pular para o conteúdo
+        </a>
         <Cabecalho />
-        <main className="mx-auto max-w-5xl px-4">{children}</main>
+        <main id="conteudo" className="mx-auto max-w-6xl px-4">
+          {children}
+        </main>
         <Rodape />
       </body>
     </html>

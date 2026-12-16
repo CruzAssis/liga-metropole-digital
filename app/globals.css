@@ -1,24 +1,56 @@
-@import url("https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&display=swap");
 @import "tailwindcss";
 
+/* ==========================================================================
+   Liga Metrópole SP — design system
+   Identidade: fundo #090D14, azul elétrico #1D63ED, branco, grafite #16181F.
+   Flat e editorial: sem neon, sem degradê decorativo, sem textura.
+   Barlow Condensed em caixa alta para títulos; Barlow para texto.
+   Números sempre tabulares. Uma cor de destaque por seção (azul é a padrão;
+   verde só para status "aberto/confirmado", âmbar só para alerta).
+   ========================================================================== */
+
 @theme {
+  /* Cores */
   --color-fundo: #090d14;
   --color-painel: #16181f;
   --color-painel-2: #1d2029;
+  --color-painel-3: #242833;
   --color-linha: #2a2e38;
+  --color-linha-forte: #3a3f4d;
   --color-texto: #ffffff;
-  --color-suave: #b3bccd;
+  --color-suave: #b3bccd; /* 9.4:1 sobre o fundo — texto secundário seguro */
   --color-azul: #1d63ed;
-  --color-azul-claro: #7aa5ff;
+  --color-azul-escuro: #1450c8; /* hover/active do botão primário (texto branco legível) */
+  --color-azul-claro: #7aa5ff; /* texto/link azul sobre fundo escuro — nunca fundo com texto branco */
   --color-verde: #4ade80;
   --color-alerta: #f59e0b;
   --color-erro: #ffa3a3;
+
+  /* Tipografia */
   --font-display: "Barlow Condensed", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "Barlow", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  /* Raios */
+  --radius-controle: 0.75rem; /* botões e campos */
+  --radius-cartao: 1rem;
+  --radius-painel: 1.5rem; /* hero e blocos grandes */
+
+  /* Sombras: discretas e flat — só para separar camadas, nunca brilho */
+  --shadow-cartao: 0 1px 2px rgb(0 0 0 / 0.35);
+  --shadow-elevado: 0 8px 24px rgb(0 0 0 / 0.45);
+  --shadow-foco: 0 0 0 3px rgb(29 99 237 / 0.45);
+}
+
+:root {
+  --alvo-minimo: 2.75rem; /* 44px — alvo de toque mínimo */
+  --transicao: 160ms ease;
+  --altura-barra-mobile: 4rem;
 }
 
 html {
   color-scheme: dark;
+  scroll-behavior: smooth;
 }
 
 body {
@@ -26,7 +58,15 @@ body {
   color: var(--color-texto);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
   font-variant-numeric: tabular-nums;
+}
+
+/* Reserva espaço para a barra de navegação mobile fixa (Cabecalho) */
+@media (max-width: 767px) {
+  body {
+    padding-bottom: calc(var(--altura-barra-mobile) + env(safe-area-inset-bottom, 0px));
+  }
 }
 
 h1, h2, h3 {
@@ -34,20 +74,147 @@ h1, h2, h3 {
   text-transform: uppercase;
   letter-spacing: 0.01em;
   line-height: 1.05;
+  text-wrap: balance;
+}
+
+::selection {
+  background: var(--color-azul);
+  color: #fff;
+}
+
+/* Foco visível consistente em tudo que é interativo */
+:focus-visible {
+  outline: 2px solid var(--color-azul-claro);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 @layer components {
+  /* ------------------------------------------------------------------ */
+  /* Botões                                                              */
+  /* ------------------------------------------------------------------ */
   .botao {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-azul px-5 py-2.5 font-semibold text-white transition hover:bg-azul-claro focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-azul-claro disabled:opacity-50;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-controle bg-azul px-5 py-2.5 text-center font-semibold text-white shadow-cartao;
+    transition: background-color var(--transicao), transform var(--transicao), opacity var(--transicao);
   }
+  .botao:hover {
+    @apply bg-azul-escuro;
+  }
+  .botao:active {
+    transform: translateY(1px);
+  }
+  .botao:disabled,
+  .botao[aria-disabled="true"] {
+    @apply cursor-not-allowed opacity-50 shadow-none;
+    transform: none;
+  }
+
   .botao-secundario {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-linha bg-painel-2 px-5 py-2.5 font-semibold text-texto transition hover:border-azul-claro focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-azul-claro disabled:opacity-50;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-controle border border-linha bg-painel-2 px-5 py-2.5 text-center font-semibold text-texto;
+    transition: border-color var(--transicao), background-color var(--transicao), transform var(--transicao), opacity var(--transicao);
   }
+  .botao-secundario:hover {
+    @apply border-azul-claro bg-painel-3;
+  }
+  .botao-secundario:active {
+    transform: translateY(1px);
+  }
+  .botao-secundario:disabled,
+  .botao-secundario[aria-disabled="true"] {
+    @apply cursor-not-allowed opacity-50;
+    transform: none;
+  }
+
+  /* Botão claro: para usar sobre painel azul (ex.: fechamento da home) */
+  .botao-claro {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-controle bg-white px-5 py-2.5 text-center font-semibold text-azul-escuro shadow-cartao;
+    transition: background-color var(--transicao), transform var(--transicao), opacity var(--transicao);
+  }
+  .botao-claro:hover {
+    background: #e3edff; /* branco com um toque do azul, sem degradê */
+  }
+  .botao-claro:active {
+    transform: translateY(1px);
+  }
+  .botao-claro:disabled,
+  .botao-claro[aria-disabled="true"] {
+    @apply cursor-not-allowed opacity-50 shadow-none;
+    transform: none;
+  }
+
+  /* Botão fantasma: ação terciária, sem caixa (ex.: "cancelar", "voltar") */
+  .botao-fantasma {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-controle px-4 py-2.5 text-center font-semibold text-azul-claro;
+    transition: background-color var(--transicao), color var(--transicao), opacity var(--transicao);
+  }
+  .botao-fantasma:hover {
+    @apply bg-painel-2 text-texto;
+  }
+  .botao-fantasma:disabled,
+  .botao-fantasma[aria-disabled="true"] {
+    @apply cursor-not-allowed opacity-50;
+  }
+
+  /* Modificadores de tamanho — combinam com .botao/.botao-secundario/etc. */
+  .botao-grande {
+    @apply min-h-13 px-7 py-3.5 text-lg;
+  }
+  .botao-bloco {
+    @apply w-full;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Cartões e painéis                                                   */
+  /* ------------------------------------------------------------------ */
   .cartao {
-    @apply rounded-2xl border border-linha bg-painel p-5;
+    @apply rounded-cartao border border-linha bg-painel p-5 shadow-cartao;
   }
+  /* Cartão clicável (use em <Link>/<a>): realça a borda no hover/foco */
+  .cartao-link {
+    transition: border-color var(--transicao), background-color var(--transicao), transform var(--transicao);
+  }
+  .cartao-link:hover {
+    @apply border-azul-claro bg-painel-2;
+  }
+  .cartao-link:active {
+    transform: translateY(1px);
+  }
+  /* Cartão em destaque: filete azul no topo */
+  .cartao-destaque {
+    @apply border-t-2 border-t-azul;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Formulários                                                         */
+  /* ------------------------------------------------------------------ */
   .campo {
-    @apply mt-1 block w-full rounded-xl border border-linha bg-painel-2 px-4 py-3 text-base text-texto placeholder:text-suave focus:border-azul-claro focus:outline-none;
+    @apply mt-1 block min-h-11 w-full rounded-controle border border-linha bg-painel-2 px-4 py-3 text-base text-texto placeholder:text-suave/70;
+    transition: border-color var(--transicao), box-shadow var(--transicao), opacity var(--transicao);
+  }
+  .campo:hover {
+    @apply border-linha-forte;
+  }
+  .campo:focus {
+    @apply border-azul-claro outline-none;
+    box-shadow: var(--shadow-foco);
+  }
+  .campo:disabled {
+    @apply cursor-not-allowed opacity-50;
+  }
+  .campo[aria-invalid="true"] {
+    @apply border-erro;
   }
   .rotulo {
     @apply block text-sm font-medium text-texto;
@@ -55,7 +222,158 @@ h1, h2, h3 {
   .ajuda {
     @apply mt-1 text-sm text-suave;
   }
+
+  /* ------------------------------------------------------------------ */
+  /* Selos (status/etiquetas curtas)                                     */
+  /* ------------------------------------------------------------------ */
   .selo {
-    @apply inline-flex items-center rounded-full border border-linha px-2.5 py-0.5 text-xs font-semibold;
+    @apply inline-flex items-center gap-1.5 rounded-full border border-linha px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap;
+  }
+  .selo-azul {
+    @apply border-azul/60 bg-azul/15 text-azul-claro;
+  }
+  .selo-verde {
+    @apply border-verde/50 bg-verde/10 text-verde;
+  }
+  .selo-alerta {
+    @apply border-alerta/50 bg-alerta/10 text-alerta;
+  }
+  .selo-erro {
+    @apply border-erro/50 bg-erro/10 text-erro;
+  }
+  /* Ponto de status dentro do selo: <span class="selo selo-verde"><span class="selo-ponto"></span>Aberto</span> */
+  .selo-ponto {
+    @apply size-1.5 shrink-0 rounded-full bg-current;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Seções e títulos                                                    */
+  /* ------------------------------------------------------------------ */
+  /* Bloco de seção da home/páginas públicas, com respiro p/ âncora */
+  .secao {
+    @apply scroll-mt-24;
+  }
+  /* Sobretítulo curto em caixa alta (ex.: "Temporada 2027") */
+  .olho {
+    @apply text-sm font-semibold tracking-widest text-azul-claro uppercase;
+  }
+  /* Título de seção com filete que preenche o resto da linha */
+  .titulo-secao {
+    @apply flex items-center gap-4 text-3xl font-bold sm:text-4xl;
+  }
+  .titulo-secao::after {
+    content: "";
+    @apply h-px flex-1 bg-linha;
+  }
+  .subtitulo-secao {
+    @apply mt-2 max-w-2xl text-suave;
+  }
+
+  /* Faixa de números/fatos (ex.: R$ 99 · 28/02 · 07/03 · sem limite) */
+  .faixa-fatos {
+    @apply grid grid-cols-2 overflow-hidden rounded-cartao border border-linha bg-painel shadow-cartao lg:grid-cols-4;
+  }
+  .fato {
+    @apply border-linha p-4 sm:p-5;
+  }
+  .fato-valor {
+    @apply font-display text-3xl font-bold whitespace-nowrap uppercase tabular-nums sm:text-4xl;
+  }
+  .fato-rotulo {
+    @apply mt-1 text-sm text-suave;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Tabelas (rankings, listas)                                          */
+  /* ------------------------------------------------------------------ */
+  /* Envolva a tabela: <div class="tabela-wrap"><table class="tabela">… */
+  .tabela-wrap {
+    @apply overflow-x-auto rounded-cartao border border-linha bg-painel shadow-cartao;
+  }
+  .tabela {
+    @apply w-full text-left text-sm tabular-nums;
+  }
+  .tabela thead th {
+    @apply border-b border-linha px-4 py-3 text-xs font-semibold tracking-wide text-suave uppercase;
+  }
+  .tabela tbody td {
+    @apply border-b border-linha/60 px-4 py-3 align-middle;
+  }
+  .tabela tbody tr:last-child td {
+    @apply border-b-0;
+  }
+  .tabela tbody tr {
+    transition: background-color var(--transicao);
+  }
+  .tabela tbody tr:hover {
+    @apply bg-painel-2;
+  }
+
+  /* Estado vazio: ranking sem times, lista sem jogos etc.
+     Sempre com convite à ação (botão/link) dentro. */
+  .estado-vazio {
+    @apply flex flex-col items-center gap-3 rounded-cartao border border-dashed border-linha-forte bg-painel px-5 py-10 text-center;
+  }
+  .estado-vazio-titulo {
+    @apply font-display text-2xl font-bold uppercase;
+  }
+  .estado-vazio-texto {
+    @apply max-w-md text-suave;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Navegação                                                           */
+  /* ------------------------------------------------------------------ */
+  .link-nav {
+    @apply inline-flex min-h-11 items-center rounded-controle px-3 py-2 font-medium text-suave;
+    transition: color var(--transicao), background-color var(--transicao);
+  }
+  .link-nav:hover {
+    @apply bg-painel-2 text-texto;
+  }
+
+  /* Barra inferior fixa do mobile (montada em components/Cabecalho.tsx).
+     O espaço no fim da página já é reservado no body (acima). */
+  .barra-mobile {
+    @apply fixed inset-x-0 bottom-0 z-30 border-t border-linha bg-fundo/95 backdrop-blur md:hidden;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .barra-mobile-lista {
+    @apply mx-auto grid max-w-lg grid-cols-4;
+    min-height: var(--altura-barra-mobile);
+  }
+  .barra-mobile-item {
+    @apply flex min-h-11 flex-col items-center justify-center gap-0.5 px-1 py-2 text-[0.7rem] leading-tight font-semibold text-suave;
+    transition: color var(--transicao), background-color var(--transicao);
+  }
+  .barra-mobile-item:hover,
+  .barra-mobile-item:active {
+    @apply bg-painel-2 text-texto;
+  }
+  /* Item da página atual (quem montar a barra pode marcar com .ativo) */
+  .barra-mobile-item.ativo {
+    @apply text-azul-claro;
+  }
+  /* Item de ação principal da barra (Inscrever) */
+  .barra-mobile-item-destaque {
+    @apply text-azul-claro;
+  }
+  .barra-mobile-item-destaque .barra-mobile-icone {
+    @apply flex size-9 items-center justify-center rounded-full bg-azul text-white shadow-cartao;
+    margin-top: -1.1rem;
+    transition: background-color var(--transicao), transform var(--transicao);
+  }
+  .barra-mobile-item-destaque:hover .barra-mobile-icone,
+  .barra-mobile-item-destaque:active .barra-mobile-icone {
+    @apply bg-azul-escuro;
+    transform: translateY(1px);
+  }
+
+  /* Link "pular para o conteúdo" (layout) — visível só no foco */
+  .pular-conteudo {
+    @apply sr-only;
+  }
+  .pular-conteudo:focus-visible {
+    @apply not-sr-only fixed top-3 left-3 z-50 rounded-controle bg-azul px-4 py-2 font-semibold text-white;
   }
 }

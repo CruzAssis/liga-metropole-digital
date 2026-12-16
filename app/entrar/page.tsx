@@ -17,6 +17,8 @@ function destinoSeguro(valor: string | undefined): string {
   return valor && valor.startsWith("/") && !valor.startsWith("//") ? valor : "/app";
 }
 
+const FOCO = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-azul-claro";
+
 export default async function PaginaEntrar({ searchParams }: Props) {
   const { modo, voltar, tipo, erro } = await searchParams;
   const cadastro = modo === "cadastro";
@@ -24,6 +26,7 @@ export default async function PaginaEntrar({ searchParams }: Props) {
   const destino = destinoSeguro(voltar);
   // Quem veio de "Inscrever meu time" é diretor, salvo escolha explícita na URL.
   const tipoInicial = tipoDaConta(tipo) ?? (destino.startsWith("/app/inscrever") ? "diretor" : "jogador");
+  const veioInscrever = destino.startsWith("/app/inscrever");
 
   const parametros = new URLSearchParams();
   if (destino !== "/app") parametros.set("voltar", destino);
@@ -33,34 +36,78 @@ export default async function PaginaEntrar({ searchParams }: Props) {
   const linkCadastro = `/entrar?modo=cadastro${sufixo ? `&${parametros.toString()}` : ""}`;
   const linkRecuperar = `/entrar?modo=recuperar${sufixo ? `&${parametros.toString()}` : ""}`;
 
+  const aba = (ativa: boolean) =>
+    `flex min-h-11 flex-1 items-center justify-center rounded-lg px-4 text-sm font-semibold transition ${FOCO} ${
+      ativa ? "bg-azul text-white" : "text-suave hover:text-texto"
+    }`;
+
   return (
-    <div className="mx-auto flex max-w-md flex-col gap-6 py-12">
-      <div>
-        <h1 className="text-3xl font-bold">{cadastro ? "Criar conta" : recuperar ? "Recuperar senha" : "Entrar"}</h1>
-        <p className="mt-2 text-suave">
+    <div className="mx-auto flex w-full max-w-md flex-col gap-5 py-8 sm:py-12">
+      <div className="flex flex-col items-center text-center">
+        <p className="flex items-center gap-2.5">
+          <span
+            aria-hidden="true"
+            className="flex size-10 items-center justify-center rounded-xl bg-azul font-display text-xl font-bold tracking-wide text-white"
+          >
+            LM
+          </span>
+          <span className="font-display text-2xl font-bold tracking-wide uppercase">Liga Metrópole SP</span>
+        </p>
+        <h1 className="mt-5 text-4xl font-bold sm:text-5xl">
+          {cadastro ? "Criar conta" : recuperar ? "Recuperar senha" : "Entrar na Liga"}
+        </h1>
+        <p className="mt-2 max-w-sm leading-relaxed text-suave">
           {cadastro
-            ? destino.startsWith("/app/inscrever")
-              ? "Crie a conta de diretor e você volta direto para a inscrição do time."
-              : "Uma conta para diretores, jogadores e torcedores da Liga."
+            ? veioInscrever
+              ? "Crie a conta de diretor e você já volta para a inscrição do seu time."
+              : "Diretor inscreve o time, jogador entra no elenco e torcedor acompanha os jogos. Uma conta só para tudo isso."
             : recuperar
-              ? "Informe o e-mail da sua conta e enviamos um link para criar uma senha nova."
-              : "Área de diretores, jogadores e torcedores da Liga Metrópole SP."}
+              ? "Digite o e-mail da sua conta. A gente envia um link para você criar uma senha nova."
+              : veioInscrever
+                ? "Entre com sua conta de diretor e você volta direto para a inscrição do time."
+                : "Diretor, jogador ou torcedor: entre para acompanhar seu time na Liga."}
         </p>
       </div>
 
       {erro === "google" && (
-        <p role="alert" className="rounded-xl border border-erro/40 bg-erro/10 px-4 py-3 text-sm text-erro">
+        <p
+          role="alert"
+          className="rounded-xl border border-erro/40 border-l-4 border-l-erro bg-erro/10 px-4 py-3.5 text-sm leading-relaxed font-medium text-erro"
+        >
           Não deu para entrar com o Google. Tente de novo ou use e-mail e senha.
         </p>
       )}
 
-      <div className="cartao flex flex-col gap-4">
+      <div className="cartao flex flex-col gap-5 border-t-4 border-t-azul sm:p-7">
         {recuperar ? (
-          <FormularioRecuperar destino={destino} />
+          <>
+            <FormularioRecuperar destino={destino} />
+            <p className="text-center text-sm text-suave">
+              Lembrou a senha?{" "}
+              <Link
+                href={linkEntrar}
+                className={`inline-flex min-h-11 items-center rounded-lg px-2 font-semibold text-azul-claro underline-offset-4 hover:underline ${FOCO}`}
+              >
+                Voltar para entrar
+              </Link>
+            </p>
+          </>
         ) : (
           <>
+            <nav aria-label="Entrar ou criar conta" className="flex gap-1 rounded-xl border border-linha bg-painel-2 p-1">
+              <Link href={linkEntrar} aria-current={!cadastro ? "page" : undefined} className={aba(!cadastro)}>
+                Entrar
+              </Link>
+              <Link href={linkCadastro} aria-current={cadastro ? "page" : undefined} className={aba(cadastro)}>
+                Criar conta
+              </Link>
+            </nav>
             <BotaoGoogle voltar={destino} />
-            <p className="text-center text-xs uppercase tracking-widest text-suave">ou com e-mail</p>
+            <p className="flex items-center gap-3 text-xs tracking-widest text-suave uppercase">
+              <span className="h-px flex-1 bg-linha" />
+              ou com e-mail
+              <span className="h-px flex-1 bg-linha" />
+            </p>
             {cadastro ? (
               <FormularioCadastro destino={destino} tipoInicial={tipoInicial} />
             ) : (
@@ -70,23 +117,31 @@ export default async function PaginaEntrar({ searchParams }: Props) {
         )}
       </div>
 
-      <p className="text-center text-sm text-suave">
-        {cadastro || recuperar ? (
-          <>
-            Já tem conta?{" "}
-            <Link href={linkEntrar} className="text-azul-claro hover:underline">
-              Entrar
-            </Link>
-          </>
-        ) : (
-          <>
-            Primeira vez?{" "}
-            <Link href={linkCadastro} className="text-azul-claro hover:underline">
-              Criar conta
-            </Link>
-          </>
-        )}
-      </p>
+      {!recuperar && (
+        <p className="text-center text-sm text-suave">
+          {cadastro ? (
+            <>
+              Já tem conta?{" "}
+              <Link
+                href={linkEntrar}
+                className={`inline-flex min-h-11 items-center rounded-lg px-2 font-semibold text-azul-claro underline-offset-4 hover:underline ${FOCO}`}
+              >
+                Entrar
+              </Link>
+            </>
+          ) : (
+            <>
+              Primeira vez na Liga?{" "}
+              <Link
+                href={linkCadastro}
+                className={`inline-flex min-h-11 items-center rounded-lg px-2 font-semibold text-azul-claro underline-offset-4 hover:underline ${FOCO}`}
+              >
+                Criar conta
+              </Link>
+            </>
+          )}
+        </p>
+      )}
     </div>
   );
 }
