@@ -1,18 +1,20 @@
+@import url("https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap");
 @import "tailwindcss";
 
 @theme {
-  --color-fundo: #06060f;
-  --color-painel: #0f1220;
-  --color-painel-2: #161a2c;
-  --color-linha: #252b42;
-  --color-texto: #f2f4f8;
+  --color-fundo: #090d14;
+  --color-painel: #16181f;
+  --color-painel-2: #1d2029;
+  --color-linha: #2a2e38;
+  --color-texto: #ffffff;
   --color-suave: #9aa3b8;
-  --color-azul: #2f6bff;
-  --color-azul-claro: #6599f9;
+  --color-azul: #1d63ed;
+  --color-azul-claro: #4d86f2;
   --color-verde: #22c55e;
   --color-alerta: #f59e0b;
   --color-erro: #f87171;
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Barlow Condensed", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Barlow", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
 html {
@@ -24,6 +26,14 @@ body {
   color: var(--color-texto);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+  font-variant-numeric: tabular-nums;
+}
+
+h1, h2, h3 {
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+  line-height: 1.05;
 }
 
 @layer components {

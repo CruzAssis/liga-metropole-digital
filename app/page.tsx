@@ -1,4 +1,3 @@
-import Image from "next/image";
 import Link from "next/link";
 import { supabaseConfigurado } from "@/lib/env";
 import { infoDaModalidade, MODALIDADES, modalidadeDe, type Modalidade } from "@/lib/modalidades";
@@ -66,13 +65,13 @@ export default async function Inicio({ searchParams }: Props) {
 
   return (
     <div className="flex flex-col gap-16 py-10">
-      <section className="grid items-center gap-8 md:grid-cols-[1fr_auto]">
+      <section className="grid items-center gap-8">
         <div className="flex flex-col gap-5">
           <p className="text-sm font-semibold uppercase tracking-widest text-azul-claro">
             Temporada 2027 · 5 setores · campo, fut 7 e salão
           </p>
-          <h1 className="text-4xl font-bold leading-tight tracking-tight sm:text-5xl">
-            A várzea de São Paulo valendo ponto o ano todo.
+          <h1 className="text-5xl font-bold sm:text-6xl">
+            A várzea de São Paulo valendo <span className="text-azul">ponto</span> o ano todo.
           </h1>
           <p className="max-w-xl text-lg text-suave">
             Todo jogo entre times da Liga conta no ranking do seu setor, inclusive contra times de outros setores.
@@ -88,17 +87,9 @@ export default async function Inicio({ searchParams }: Props) {
             </Link>
           </div>
         </div>
-        <Image
-          src="/img/escudo.png"
-          alt="Escudo da Liga Metrópole"
-          width={190}
-          height={262}
-          className="mx-auto hidden md:block"
-          priority
-        />
       </section>
 
-      <section id="fundadores" className="cartao scroll-mt-20 border-azul/40 bg-gradient-to-br from-painel to-painel-2">
+      <section id="fundadores" className="cartao scroll-mt-20 border-t-2 border-t-azul">
         <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
           <div>
             <h2 className="text-2xl font-bold">Times Fundadores</h2>

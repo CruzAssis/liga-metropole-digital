@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "A várzea de São Paulo valendo ponto o ano todo.",
     start_url: "/app",
     display: "standalone",
-    background_color: "#06060f",
-    theme_color: "#06060f",
+    background_color: "#090d14",
+    theme_color: "#090d14",
     lang: "pt-BR",
     icons: [
       { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
