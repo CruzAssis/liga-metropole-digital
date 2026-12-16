@@ -1,30 +1,50 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BotaoGoogle } from "@/components/BotaoGoogle";
-import { BotaoEnviar, Formulario } from "@/components/Formulario";
-import { DESCRICAO_DA_CONTA, NOME_DA_CONTA, tipoDaConta, type TipoConta } from "@/lib/conta";
-import { criarConta, entrar } from "./actions";
-
-export const metadata: Metadata = { title: "Entrar" };
+import { FormularioCadastro, FormularioLogin, FormularioRecuperar } from "@/components/EntrarFormularios";
+import { tipoDaConta } from "@/lib/conta";
 
 type Props = { searchParams: Promise<{ modo?: string; voltar?: string; tipo?: string; erro?: string }> };
 
-const TIPOS: TipoConta[] = ["jogador", "torcedor", "diretor"];
+export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
+  const { modo } = await searchParams;
+  if (modo === "cadastro") return { title: "Criar conta" };
+  if (modo === "recuperar") return { title: "Recuperar senha" };
+  return { title: "Entrar" };
+}
+
+function destinoSeguro(valor: string | undefined): string {
+  return valor && valor.startsWith("/") && !valor.startsWith("//") ? valor : "/app";
+}
 
 export default async function PaginaEntrar({ searchParams }: Props) {
   const { modo, voltar, tipo, erro } = await searchParams;
   const cadastro = modo === "cadastro";
-  const tipoInicial = tipoDaConta(tipo) ?? "jogador";
-  const destino = voltar ?? "/app";
+  const recuperar = modo === "recuperar";
+  const destino = destinoSeguro(voltar);
+  // Quem veio de "Inscrever meu time" é diretor, salvo escolha explícita na URL.
+  const tipoInicial = tipoDaConta(tipo) ?? (destino.startsWith("/app/inscrever") ? "diretor" : "jogador");
+
+  const parametros = new URLSearchParams();
+  if (destino !== "/app") parametros.set("voltar", destino);
+  if (tipoInicial !== "jogador") parametros.set("tipo", tipoInicial);
+  const sufixo = parametros.toString() ? `?${parametros.toString()}` : "";
+  const linkEntrar = `/entrar${sufixo}`;
+  const linkCadastro = `/entrar?modo=cadastro${sufixo ? `&${parametros.toString()}` : ""}`;
+  const linkRecuperar = `/entrar?modo=recuperar${sufixo ? `&${parametros.toString()}` : ""}`;
 
   return (
     <div className="mx-auto flex max-w-md flex-col gap-6 py-12">
       <div>
-        <h1 className="text-3xl font-bold">{cadastro ? "Criar conta" : "Entrar"}</h1>
+        <h1 className="text-3xl font-bold">{cadastro ? "Criar conta" : recuperar ? "Recuperar senha" : "Entrar"}</h1>
         <p className="mt-2 text-suave">
           {cadastro
-            ? "Uma conta para diretores, jogadores e torcedores da Liga."
-            : "Área de diretores, jogadores e torcedores da Liga Metrópole SP."}
+            ? destino.startsWith("/app/inscrever")
+              ? "Crie a conta de diretor e você volta direto para a inscrição do time."
+              : "Uma conta para diretores, jogadores e torcedores da Liga."
+            : recuperar
+              ? "Informe o e-mail da sua conta e enviamos um link para criar uma senha nova."
+              : "Área de diretores, jogadores e torcedores da Liga Metrópole SP."}
         </p>
       </div>
 
@@ -35,75 +55,33 @@ export default async function PaginaEntrar({ searchParams }: Props) {
       )}
 
       <div className="cartao flex flex-col gap-4">
-        <BotaoGoogle voltar={destino} />
-        <p className="text-center text-xs uppercase tracking-widest text-suave">ou com e-mail</p>
-        {cadastro ? (
-          <Formulario acao={criarConta}>
-            <fieldset className="flex flex-col gap-2">
-              <legend className="rotulo">Você é</legend>
-              {TIPOS.map((t) => (
-                <label
-                  key={t}
-                  className="flex cursor-pointer items-start gap-3 rounded-xl border border-linha bg-painel-2 px-4 py-3 has-[:checked]:border-azul-claro"
-                >
-                  <input
-                    type="radio"
-                    name="tipo"
-                    value={t}
-                    defaultChecked={t === tipoInicial}
-                    required
-                    className="mt-1 size-4 accent-azul"
-                  />
-                  <span>
-                    <span className="font-semibold">{NOME_DA_CONTA[t]}</span>
-                    <span className="block text-sm text-suave">{DESCRICAO_DA_CONTA[t]}</span>
-                  </span>
-                </label>
-              ))}
-            </fieldset>
-            <label className="rotulo">
-              Seu nome
-              <input name="nome" className="campo" autoComplete="name" required />
-            </label>
-            <label className="rotulo">
-              E-mail
-              <input name="email" type="email" className="campo" autoComplete="email" required />
-            </label>
-            <label className="rotulo">
-              Senha
-              <input name="senha" type="password" className="campo" autoComplete="new-password" minLength={8} required />
-              <span className="ajuda">Pelo menos 8 caracteres.</span>
-            </label>
-            <BotaoEnviar>Criar conta</BotaoEnviar>
-          </Formulario>
+        {recuperar ? (
+          <FormularioRecuperar destino={destino} />
         ) : (
-          <Formulario acao={entrar}>
-            <input type="hidden" name="voltar" value={destino} />
-            <label className="rotulo">
-              E-mail
-              <input name="email" type="email" className="campo" autoComplete="email" required />
-            </label>
-            <label className="rotulo">
-              Senha
-              <input name="senha" type="password" className="campo" autoComplete="current-password" required />
-            </label>
-            <BotaoEnviar>Entrar</BotaoEnviar>
-          </Formulario>
+          <>
+            <BotaoGoogle voltar={destino} />
+            <p className="text-center text-xs uppercase tracking-widest text-suave">ou com e-mail</p>
+            {cadastro ? (
+              <FormularioCadastro destino={destino} tipoInicial={tipoInicial} />
+            ) : (
+              <FormularioLogin destino={destino} linkRecuperar={linkRecuperar} />
+            )}
+          </>
         )}
       </div>
 
       <p className="text-center text-sm text-suave">
-        {cadastro ? (
+        {cadastro || recuperar ? (
           <>
             Já tem conta?{" "}
-            <Link href="/entrar" className="text-azul-claro hover:underline">
+            <Link href={linkEntrar} className="text-azul-claro hover:underline">
               Entrar
             </Link>
           </>
         ) : (
           <>
             Primeira vez?{" "}
-            <Link href="/entrar?modo=cadastro" className="text-azul-claro hover:underline">
+            <Link href={linkCadastro} className="text-azul-claro hover:underline">
               Criar conta
             </Link>
           </>

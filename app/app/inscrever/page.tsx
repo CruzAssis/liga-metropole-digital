@@ -20,7 +20,8 @@ export default function Inscrever() {
         <h1 className="text-3xl font-bold">Inscrever time</h1>
         <p className="mt-2 text-suave">
           A Liga confere e aprova a inscrição. Mensalidade de R$ {MENSALIDADE_2027} por time em 2027. Quem entra até
-          28/02 não paga inscrição, e os 30 primeiros aprovados de cada ranking viram Times Fundadores.
+          28/02/2027 é Time Fundador e não paga inscrição — sem limite de inscritos. As inscrições estão abertas para
+          o Setor Norte; os outros setores abrem em breve. Abertura da temporada em 07/03/2027.
         </p>
       </div>
       <Formulario acao={inscreverTime} className="cartao flex flex-col gap-5">
@@ -55,16 +56,18 @@ export default function Inscrever() {
         </fieldset>
         <label className="rotulo">
           Setor
-          <select name="zona" className="campo" required defaultValue="">
-            <option value="" disabled>
-              Escolha o setor
-            </option>
+          <select name="zona" className="campo" required defaultValue="norte">
             {SETORES.map((s) => (
-              <option key={s.zona} value={s.zona}>
+              <option key={s.zona} value={s.zona} disabled={!s.inscricoesAbertas}>
                 {s.nome}
+                {s.inscricoesAbertas ? " — inscrições abertas" : " — em breve (lista de interesse)"}
               </option>
             ))}
           </select>
+          <span className="ajuda">
+            Por enquanto, só o Setor Norte recebe inscrição. Sul, Leste, Oeste e Guarulhos entram pela lista de
+            interesse no Instagram @ligametropole.
+          </span>
         </label>
         <label className="rotulo">
           Bairro
@@ -86,7 +89,7 @@ export default function Inscrever() {
           ))}
           <span className="ajuda">
             Misto e mandante jogam no ranking de mandantes; visitante tem ranking próprio. Se vocês dividem o campo com
-            outro time, chamem esse time para se inscrever também.
+            outro time, podem entrar sozinhos ou mesclar os dois times — nos dois casos, como mandantes.
           </span>
         </fieldset>
         <BotaoEnviar>Enviar inscrição</BotaoEnviar>

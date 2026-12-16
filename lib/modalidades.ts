@@ -37,3 +37,9 @@ export function infoDaModalidade(m: Modalidade): InfoModalidade {
 export function nomeDaModalidade(m: string | null | undefined): string {
   return ehModalidade(m) ? infoDaModalidade(m).nome : "Campo";
 }
+
+/** O parâmetro veio na URL, mas não é uma modalidade válida (ex.: ?modalidade=xyz). */
+export function modalidadeInvalida(valor: string | string[] | null | undefined): boolean {
+  const v = Array.isArray(valor) ? valor[0] : valor;
+  return v !== undefined && v !== "" && !ehModalidade(v);
+}

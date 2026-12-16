@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import type { EstadoForm } from "@/components/Formulario";
 import { ehModalidade } from "@/lib/modalidades";
-import { SETORES } from "@/lib/setores";
+import { SETORES, setorComInscricoesAbertas } from "@/lib/setores";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { mensagemDeErro } from "@/lib/tipos";
 
@@ -17,6 +17,11 @@ export async function inscreverTime(_: EstadoForm, dados: FormData): Promise<Est
   if (!nome) return { erro: "Informe o nome do time." };
   if (!ehModalidade(modalidade)) return { erro: "Escolha a modalidade: campo, fut 7 ou salão." };
   if (!SETORES.some((s) => s.zona === zona)) return { erro: "Escolha o setor do time." };
+  if (!setorComInscricoesAbertas(zona)) {
+    return {
+      erro: "As inscrições estão abertas só para o Setor Norte por enquanto. Os outros setores entram pela lista de interesse no Instagram @ligametropole.",
+    };
+  }
   if (!Number.isInteger(mandos) || mandos < 0 || mandos > 4) {
     return { erro: "Diga com que frequência vocês têm o campo ou a quadra." };
   }

@@ -17,7 +17,8 @@ INSERT INTO public.user_roles (user_id, role) VALUES ('00000000-0000-0000-0000-0
 INSERT INTO public.competitions (id, name, season, zona, modalidade) VALUES
   ('00000000-0000-0000-0000-00000000c001', 'Teste Norte 2027', 2027, 'norte', 'campo'),
   ('00000000-0000-0000-0000-00000000c002', 'Teste Leste 2027', 2027, 'leste', 'campo'),
-  ('00000000-0000-0000-0000-00000000c003', 'Teste Norte Fut 7 2027', 2027, 'norte', 'fut7');
+  ('00000000-0000-0000-0000-00000000c003', 'Teste Norte Fut 7 2027', 2027, 'norte', 'fut7'),
+  ('00000000-0000-0000-0000-00000000c004', 'Teste Norte Campo B 2027', 2027, 'norte', 'campo');
 
 CREATE FUNCTION pg_temp.como(_uid text) RETURNS void LANGUAGE sql AS
 $$ SELECT set_config('request.jwt.claim.sub', _uid, true); $$;
@@ -49,8 +50,12 @@ BEGIN
   _tm := public.v2_inscrever_time('Mandante FC', 'norte', 'campo', 4::smallint, 'Vila Medeiros');
   PERFORM pg_temp.como(_dv);
   _tv := public.v2_inscrever_time('Visitante EC', 'norte', 'campo', 0::smallint, 'Jaçanã');
+  -- inscrições abertas só no Norte: outro setor é recusado na inscrição
   PERFORM pg_temp.como(_dx);
-  _tx := public.v2_inscrever_time('Misto da Leste', 'leste', 'campo', 2::smallint, 'Penha');
+  PERFORM pg_temp.espera_erro(
+    'SELECT public.v2_inscrever_time(''Misto da Leste'', ''leste'', ''campo'', 2::smallint, ''Penha'')',
+    'só para o Setor Norte');
+  _tx := public.v2_inscrever_time('Misto do Norte', 'norte', 'campo', 2::smallint, 'Penha');
 
   -- um time por diretor em cada modalidade
   PERFORM pg_temp.como(_dm);
@@ -74,7 +79,7 @@ BEGIN
   ASSERT public.v2_aprovar_time(_t7, '00000000-0000-0000-0000-00000000c003') = 'aprovado';
   ASSERT public.v2_aprovar_time(_tm, '00000000-0000-0000-0000-00000000c001') = 'aprovado';
   ASSERT public.v2_aprovar_time(_tv, '00000000-0000-0000-0000-00000000c001') = 'aprovado';
-  ASSERT public.v2_aprovar_time(_tx, '00000000-0000-0000-0000-00000000c002') = 'aprovado';
+  ASSERT public.v2_aprovar_time(_tx, '00000000-0000-0000-0000-00000000c004') = 'aprovado';
 
   -- jogo 1: mandante x visitante, com check-in, placar e confirmação
   PERFORM pg_temp.como(_dm);
@@ -101,7 +106,7 @@ BEGIN
   PERFORM pg_temp.espera_erro(format('SELECT public.v2_propor_jogo(%L, %L, true, now() + interval ''8 days'', NULL, ''registrado'')', _tm, _tv), 'já foi marcado');
   PERFORM pg_temp.espera_erro(format('SELECT public.v2_propor_jogo(%L, %L, false, now() + interval ''9 days'', NULL, ''registrado'')', _tm, _tv), 'precisa ter campo');
 
-  -- jogo 2, entre setores: misto da Leste recebe visitante do Norte; placar se confirma sozinho em 48 h
+  -- jogo 2: misto do Norte recebe visitante do Norte; placar se confirma sozinho em 48 h
   PERFORM pg_temp.como(_dx);
   _j2 := public.v2_propor_jogo(_tx, _tv, true, now() + interval '2 hours', 'Campo da Penha', 'desafio');
   PERFORM pg_temp.como(_dv);
@@ -125,8 +130,8 @@ BEGIN
   ASSERT _r.jogos = 1 AND _r.pontos = 3 AND _r.gols_pro = 3 AND _r.fair_play = 4.75, 'ranking do mandante';
   SELECT * INTO _r FROM public.v2_ranking('norte', 2027::smallint) WHERE team_id = _tv;
   ASSERT _r.jogos = 2 AND _r.vitorias = 1 AND _r.derrotas = 1 AND _r.pontos = 3, 'visitante soma jogo de outro setor';
-  SELECT * INTO _r FROM public.v2_ranking('leste', 2027::smallint) WHERE team_id = _tx;
-  ASSERT _r.jogos = 1 AND _r.pontos = 0 AND _r.ranking_tipo = 'mandantes', 'misto no ranking de mandantes da Leste';
+  SELECT * INTO _r FROM public.v2_ranking('norte', 2027::smallint) WHERE team_id = _tx;
+  ASSERT _r.jogos = 1 AND _r.pontos = 0 AND _r.ranking_tipo = 'mandantes', 'misto no ranking de mandantes do Norte';
 
   -- W.O.: quem falta perde por 3x0 e leva -1 ponto
   UPDATE public.matches SET status = 'wo_visitor', checkin_em = NULL WHERE id = _j3;
@@ -138,14 +143,11 @@ BEGIN
   SELECT * INTO _r FROM public.v2_ranking('norte', 2027::smallint, 'fut7') WHERE team_id = _t7;
   ASSERT _r.team_id = _t7 AND _r.jogos = 0 AND _r.ranking_tipo = 'mandantes', 'ranking de fut 7 do Norte';
 
-  -- fundadores: 30 vagas por ranking em cada setor e modalidade
-  -- (a promoção vai até 28/02/2027; depois disso ninguém novo vira fundador)
-  SELECT * INTO _r FROM public.v2_vagas_fundador() WHERE zona = 'norte' AND ranking_tipo = 'mandantes';
-  ASSERT _r.vagas = 30 - _r.fundadores, 'contador de vagas do campo';
-  ASSERT (now() >= timestamptz '2027-03-01 00:00:00-03') OR _r.fundadores >= 1, 'mandante do Norte é fundador';
+  -- fundadores: sem limite de inscritos; fundador é quem entra até 28/02/2027
+  -- (depois disso ninguém novo vira fundador). Não há contador de vagas.
+  ASSERT (SELECT fundador FROM public.teams WHERE id = _tm) = (now() < timestamptz '2027-03-01 00:00:00-03'), 'mandante do Norte é fundador pela data';
   ASSERT (SELECT fundador FROM public.teams WHERE id = _t7) = (now() < timestamptz '2027-03-01 00:00:00-03'), 'fundador no fut 7';
-  SELECT * INTO _r FROM public.v2_vagas_fundador('salao') WHERE zona = 'norte' AND ranking_tipo = 'mandantes';
-  ASSERT _r.fundadores = 0 AND _r.vagas = 30, 'salão sem fundadores';
+  ASSERT NOT EXISTS (SELECT 1 FROM public.teams WHERE id IN (_tm, _tv, _tx, _t7) AND status = 'waitlist'), 'ninguém vai para fila de espera';
 
   -- lista de adversários por modalidade
   ASSERT EXISTS (SELECT 1 FROM public.v2_times_do_setor('norte', 'fut7') WHERE team_id = _t7), 'fut 7 na lista de fut 7';

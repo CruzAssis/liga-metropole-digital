@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { supabaseConfigurado } from "@/lib/env";
-import { infoDaModalidade, MODALIDADES, modalidadeDe, type Modalidade } from "@/lib/modalidades";
-import { classificados, MINIMO_JOGOS_2A_FASE, ordenarRanking } from "@/lib/regras";
+import { infoDaModalidade, MODALIDADES, modalidadeDe, modalidadeInvalida, type Modalidade } from "@/lib/modalidades";
+import { classificados, MINIMO_JOGOS_2A_FASE, ordenarRanking, primeiraDivisaoPorTamanho } from "@/lib/regras";
 import { SETORES, setorPorSlug, TEMPORADA_ATUAL } from "@/lib/setores";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import type { LinhaRankingBanco } from "@/lib/tipos";
@@ -18,7 +18,7 @@ type Props = {
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const setor = setorPorSlug((await params).setor);
   const modalidade = infoDaModalidade(modalidadeDe((await searchParams).modalidade));
-  return { title: setor ? `Ranking ${setor.nome} · ${modalidade.nome}` : "Ranking" };
+  return { title: setor ? `Ranking ${setor.nome} · ${modalidade.nome}` : "Página não encontrada" };
 }
 
 function linkDoRanking(slug: string, modalidade: Modalidade) {
@@ -41,10 +41,19 @@ async function carregarRanking(zona: string, modalidade: Modalidade): Promise<Li
   }
 }
 
-function Tabela({ titulo, linhas }: { titulo: string; linhas: LinhaRankingBanco[] }) {
+function Tabela({
+  titulo,
+  linhas,
+  inscricoesAbertas,
+}: {
+  titulo: string;
+  linhas: LinhaRankingBanco[];
+  inscricoesAbertas: boolean;
+}) {
   const ordenadas = ordenarRanking(linhas);
   const { vagas, lista } = classificados(linhas);
   const naZona = new Set(lista.map((l) => l.team_id));
+  const primeiraDivisao = primeiraDivisaoPorTamanho(linhas.length);
 
   return (
     <section className="cartao overflow-hidden p-0">
@@ -52,11 +61,18 @@ function Tabela({ titulo, linhas }: { titulo: string; linhas: LinhaRankingBanco[
         <h2 className="text-xl font-bold">{titulo}</h2>
         <p className="text-sm text-suave">
           {linhas.length} {linhas.length === 1 ? "time" : "times"} ·{" "}
-          {vagas > 0 ? `${vagas} vão para a 2ª fase` : "a 2ª fase abre com 12 times"}
+          {vagas > 0
+            ? `${vagas} vão para o mata-mata · 1ª divisão: ${primeiraDivisao} primeiros`
+            : "o mata-mata abre com 12 times no ranking"}
         </p>
       </div>
       {ordenadas.length === 0 ? (
-        <p className="px-5 py-8 text-suave">Nenhum time aprovado ainda. Seja um dos 30 fundadores deste ranking.</p>
+        <p className="px-5 py-8 text-suave">
+            Nenhum time aprovado ainda.
+            {inscricoesAbertas
+              ? " Inscreva seu time: quem entra até 28/02/2027 é Time Fundador, sem inscrição e sem limite de inscritos."
+              : " As inscrições deste setor abrem em breve — entre na lista de interesse pelo Instagram @ligametropole."}
+          </p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[560px] text-sm">
@@ -116,7 +132,9 @@ function Tabela({ titulo, linhas }: { titulo: string; linhas: LinhaRankingBanco[
 export default async function PaginaSetor({ params, searchParams }: Props) {
   const setor = setorPorSlug((await params).setor);
   if (!setor) notFound();
-  const modalidade = modalidadeDe((await searchParams).modalidade);
+  const parametroModalidade = (await searchParams).modalidade;
+  if (modalidadeInvalida(parametroModalidade)) redirect(`/setores/${setor.slug}`);
+  const modalidade = modalidadeDe(parametroModalidade);
   const info = infoDaModalidade(modalidade);
   const linhas = await carregarRanking(setor.zona, modalidade);
 
@@ -130,10 +148,29 @@ export default async function PaginaSetor({ params, searchParams }: Props) {
           Liga Metrópole {setor.nome} <span className="text-suave">· {info.nome}</span>
         </h1>
         <p className="text-suave">
-          Temporada {TEMPORADA_ATUAL}, {info.nome.toLowerCase()} ({info.detalhe}). Todo jogo entre times da Liga na
-          mesma modalidade vale ponto, inclusive contra times de outros setores. Em azul, quem estaria na 2ª fase hoje
-          (mínimo de {MINIMO_JOGOS_2A_FASE} jogos).
+          Temporada {TEMPORADA_ATUAL}, abertura em 07/03/2027, {info.nome.toLowerCase()} ({info.detalhe}). Todo jogo
+          entre times da Liga na mesma modalidade vale ponto, inclusive contra times de outros setores. Em azul, quem
+          estaria no mata-mata hoje (mínimo de {MINIMO_JOGOS_2A_FASE} jogos).
         </p>
+        {setor.inscricoesAbertas ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <Link href="/app/inscrever" className="botao">
+              Inscrever meu time
+            </Link>
+            <span className="text-sm text-suave">
+              Inscrições abertas no Setor Norte, sem limite de inscritos. Fundador sem inscrição até 28/02/2027.
+            </span>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center gap-3">
+            <a href="https://ig.me/m/ligametropole" target="_blank" rel="noreferrer" className="botao-secundario">
+              Entrar na lista de interesse
+            </a>
+            <span className="text-sm text-suave">
+              As inscrições do Setor {setor.nome} ainda não abriram. Por enquanto, só o Setor Norte recebe inscrição.
+            </span>
+          </div>
+        )}
         <nav aria-label="Modalidade" className="flex flex-wrap gap-2">
           {MODALIDADES.map((m) => (
             <Link
@@ -155,6 +192,7 @@ export default async function PaginaSetor({ params, searchParams }: Props) {
               }
             >
               {s.nome}
+              {!s.inscricoesAbertas && <span className="ml-1 text-xs">(em breve)</span>}
             </Link>
           ))}
         </nav>
@@ -164,8 +202,8 @@ export default async function PaginaSetor({ params, searchParams }: Props) {
         <p className="cartao text-suave">O ranking ainda não está disponível. Volte em breve.</p>
       ) : (
         <div className="grid gap-6">
-          <Tabela titulo="Ranking de mandantes" linhas={linhas.filter((l) => l.ranking_tipo === "mandantes")} />
-          <Tabela titulo="Ranking de visitantes" linhas={linhas.filter((l) => l.ranking_tipo === "visitantes")} />
+          <Tabela titulo="Ranking de mandantes" inscricoesAbertas={setor.inscricoesAbertas} linhas={linhas.filter((l) => l.ranking_tipo === "mandantes")} />
+          <Tabela titulo="Ranking de visitantes" inscricoesAbertas={setor.inscricoesAbertas} linhas={linhas.filter((l) => l.ranking_tipo === "visitantes")} />
         </div>
       )}
     </div>

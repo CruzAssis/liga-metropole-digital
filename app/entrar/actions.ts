@@ -26,20 +26,61 @@ export async function criarConta(_: EstadoForm, dados: FormData): Promise<Estado
   const nome = String(dados.get("nome") ?? "").trim();
   const email = String(dados.get("email") ?? "").trim();
   const senha = String(dados.get("senha") ?? "");
+  const confirmacao = String(dados.get("confirmacao") ?? "");
   const tipo = tipoDaConta(String(dados.get("tipo") ?? ""));
   if (!nome || !email) return { erro: "Informe seu nome e e-mail." };
   if (!tipo) return { erro: "Escolha se você é diretor, jogador ou torcedor." };
   if (senha.length < 8) return { erro: "A senha precisa ter pelo menos 8 caracteres." };
+  if (confirmacao !== senha) return { erro: "As senhas não conferem. Digite a mesma senha nos dois campos." };
+  if (!dados.get("termos")) {
+    return { erro: "Para criar a conta, aceite os Termos de Uso e a Política de Privacidade." };
+  }
 
+  const destino = destinoSeguro(dados.get("voltar"));
+  const h = await headers();
+  const origem = h.get("origin") ?? `https://${h.get("host")}`;
   const supabase = await criarClienteServidor();
   const { data, error } = await supabase.auth.signUp({
     email,
     password: senha,
-    options: { data: { full_name: nome, profile_type: tipo } },
+    options: {
+      data: { full_name: nome, profile_type: tipo },
+      emailRedirectTo: `${origem}/auth/callback?voltar=${encodeURIComponent(destino)}`,
+    },
   });
   if (error) return { erro: "Não foi possível criar a conta. Esse e-mail pode já estar em uso." };
   if (!data.session) return { ok: "Conta criada. Confirme pelo link que enviamos para o seu e-mail e depois entre." };
-  redirect(tipo === "diretor" ? "/app/inscrever" : inicioDaConta(tipo));
+  redirect(destino !== "/app" ? destino : tipo === "diretor" ? "/app/inscrever" : inicioDaConta(tipo));
+}
+
+export async function recuperarSenha(_: EstadoForm, dados: FormData): Promise<EstadoForm> {
+  const email = String(dados.get("email") ?? "").trim();
+  if (!email) return { erro: "Informe o e-mail da sua conta." };
+
+  const h = await headers();
+  const origem = h.get("origin") ?? `https://${h.get("host")}`;
+  const supabase = await criarClienteServidor();
+  await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: `${origem}/auth/callback?voltar=${encodeURIComponent("/entrar/redefinir")}`,
+  });
+  // Resposta igual exista ou não a conta, para não revelar e-mails cadastrados.
+  return { ok: "Se esse e-mail tiver conta na Liga, enviamos um link para redefinir a senha. Confira sua caixa de entrada." };
+}
+
+export async function redefinirSenha(_: EstadoForm, dados: FormData): Promise<EstadoForm> {
+  const senha = String(dados.get("senha") ?? "");
+  const confirmacao = String(dados.get("confirmacao") ?? "");
+  if (senha.length < 8) return { erro: "A senha precisa ter pelo menos 8 caracteres." };
+  if (confirmacao !== senha) return { erro: "As senhas não conferem. Digite a mesma senha nos dois campos." };
+
+  const supabase = await criarClienteServidor();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { erro: "O link expirou ou já foi usado. Peça um novo link em “Esqueci minha senha”." };
+  const { error } = await supabase.auth.updateUser({ password: senha });
+  if (error) return { erro: "Não deu para salvar a nova senha. Peça um novo link e tente de novo." };
+  redirect("/app");
 }
 
 export async function entrarComGoogle(dados: FormData) {

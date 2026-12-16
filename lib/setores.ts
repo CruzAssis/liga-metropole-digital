@@ -1,12 +1,17 @@
 export const TEMPORADA_ATUAL = 2027;
 
 export const SETORES = [
-  { slug: "norte", nome: "Norte", zona: "norte" },
-  { slug: "sul", nome: "Sul", zona: "sul" },
-  { slug: "leste", nome: "Leste", zona: "leste" },
-  { slug: "oeste", nome: "Oeste", zona: "oeste" },
-  { slug: "guarulhos", nome: "Guarulhos", zona: "guarulhos" },
+  { slug: "norte", nome: "Norte", zona: "norte", inscricoesAbertas: true },
+  { slug: "sul", nome: "Sul", zona: "sul", inscricoesAbertas: false },
+  { slug: "leste", nome: "Leste", zona: "leste", inscricoesAbertas: false },
+  { slug: "oeste", nome: "Oeste", zona: "oeste", inscricoesAbertas: false },
+  { slug: "guarulhos", nome: "Guarulhos", zona: "guarulhos", inscricoesAbertas: false },
 ] as const;
+
+/** Por enquanto, só o Setor Norte recebe inscrição de time. */
+export function setorComInscricoesAbertas(zona: string | null | undefined): boolean {
+  return SETORES.some((s) => s.zona === zona && s.inscricoesAbertas);
+}
 
 export type Setor = (typeof SETORES)[number];
 export type Zona = Setor["zona"];

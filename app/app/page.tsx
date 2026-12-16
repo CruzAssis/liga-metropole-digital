@@ -14,7 +14,7 @@ const STATUS_TIME: Record<MeuTime["status"], string> = {
   pending: "Inscrição em análise pela Liga",
   approved: "Aprovado",
   rejected: "Inscrição recusada",
-  waitlist: "Na fila de espera",
+  waitlist: "Aguardando liberação da Liga",
 };
 
 function data(quando: string | null) {
@@ -90,8 +90,8 @@ export default async function Painel() {
       <div className="cartao flex flex-col items-start gap-4">
         <h1 className="text-2xl font-bold">Inscreva seu time</h1>
         <p className="text-suave">
-          Você ainda não dirige nenhum time na Liga. A inscrição leva 1 minuto, e até 28/02 os times aprovados entram
-          como Times Fundadores.
+          Você ainda não dirige nenhum time na Liga. A inscrição leva 1 minuto: inscrições abertas no Setor Norte,
+          sem limite de inscritos, e quem entra até 28/02/2027 é Time Fundador, sem pagar inscrição.
         </p>
         <Link href="/app/inscrever" className="botao">
           Inscrever time

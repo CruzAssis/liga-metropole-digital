@@ -49,13 +49,6 @@ export interface LinhaRankingBanco {
   fair_play: number;
 }
 
-export interface VagasFundador {
-  zona: string;
-  ranking_tipo: "mandantes" | "visitantes";
-  fundadores: number;
-  vagas: number;
-}
-
 export interface TimeDoSetor {
   team_id: string;
   nome: string;

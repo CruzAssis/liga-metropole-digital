@@ -1,34 +1,14 @@
 import Image from "next/image";
 import Link from "next/link";
-import { supabaseConfigurado } from "@/lib/env";
-import { infoDaModalidade, MODALIDADES, modalidadeDe, type Modalidade } from "@/lib/modalidades";
-import { FIM_PROMOCAO_FUNDADORES, MENSALIDADE_2027, VAGAS_FUNDADOR } from "@/lib/regras";
+import { redirect } from "next/navigation";
+import { MODALIDADES, modalidadeDe, modalidadeInvalida } from "@/lib/modalidades";
+import { FIM_PROMOCAO_FUNDADORES, MENSALIDADE_2027 } from "@/lib/regras";
 import { SETORES } from "@/lib/setores";
-import { criarClienteServidor } from "@/lib/supabase/server";
-import type { VagasFundador } from "@/lib/tipos";
-
-export const dynamic = "force-dynamic";
-
-async function carregarVagas(modalidade: Modalidade): Promise<VagasFundador[] | null> {
-  if (!supabaseConfigurado()) return null;
-  try {
-    const supabase = await criarClienteServidor();
-    const { data, error } = await supabase.rpc("v2_vagas_fundador", { _modalidade: modalidade });
-    if (error) return null;
-    return (data ?? []) as VagasFundador[];
-  } catch {
-    return null;
-  }
-}
-
-function vagasDe(vagas: VagasFundador[] | null, zona: string, tipo: "mandantes" | "visitantes") {
-  return vagas?.find((v) => v.zona === zona && v.ranking_tipo === tipo)?.vagas ?? VAGAS_FUNDADOR;
-}
 
 const PASSOS = [
   {
     titulo: "Inscreva o time",
-    texto: "Escolha a modalidade e o setor e diga com que frequência vocês têm o campo ou a quadra. Isso define se o time é mandante, misto ou visitante.",
+    texto: "As inscrições estão abertas no Setor Norte. Escolha a modalidade e diga com que frequência vocês têm o campo ou a quadra. Isso define se o time é mandante, misto ou visitante.",
   },
   {
     titulo: "Marque os jogos",
@@ -44,24 +24,28 @@ const TIPOS = [
   { nome: "Mandante", texto: "Tem o campo ou a quadra toda semana. Joga no ranking de mandantes." },
   {
     nome: "Misto",
-    texto: "Divide o campo ou a quadra com outro time e joga em casa semana sim, semana não. Também joga no ranking de mandantes.",
+    texto: "Divide o campo ou a quadra com outro time e joga em casa semana sim, semana não. Pode entrar sozinho ou mesclar os dois times — nos dois casos, joga no ranking de mandantes.",
   },
   { nome: "Visitante", texto: "Não tem campo nem quadra e joga sempre fora. Tem o próprio ranking de visitantes." },
 ];
 
 const CALENDARIO = [
-  { quando: "Até 28/02", oque: "Promoção Times Fundadores: sem inscrição" },
+  { quando: "Até 28/02", oque: "Promoção Times Fundadores: sem inscrição, sem limite de inscritos" },
+  { quando: "07/03/2027", oque: "Abertura da temporada 2027" },
   { quando: "Mar a out", oque: "1ª fase: todo jogo da Liga vale ponto" },
-  { quando: "Novembro", oque: "2ª fase: mata-mata 1º x 8º em cada ranking" },
+  {
+    quando: "Novembro",
+    oque: "2ª fase: mata-mata em cada ranking — os 8 primeiros (12 a 47 times) ou os 16 melhores (48 ou mais)",
+  },
   { quando: "Dezembro", oque: "Final do setor (mandante x visitante) e Copa Metrópole SP entre os campeões" },
 ];
 
 type Props = { searchParams: Promise<{ modalidade?: string | string[] }> };
 
 export default async function Inicio({ searchParams }: Props) {
-  const modalidade = modalidadeDe((await searchParams).modalidade);
-  const info = infoDaModalidade(modalidade);
-  const vagas = await carregarVagas(modalidade);
+  const parametroModalidade = (await searchParams).modalidade;
+  if (modalidadeInvalida(parametroModalidade)) redirect("/");
+  const modalidade = modalidadeDe(parametroModalidade);
   const prazo = new Date(`${FIM_PROMOCAO_FUNDADORES}T23:59:59-03:00`).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
 
   return (
@@ -69,7 +53,7 @@ export default async function Inicio({ searchParams }: Props) {
       <section className="grid items-center gap-8 md:grid-cols-[1fr_auto]">
         <div className="flex flex-col gap-5">
           <p className="text-sm font-semibold uppercase tracking-widest text-azul-claro">
-            Temporada 2027 · 5 setores · campo, fut 7 e salão
+            Temporada 2027 · abertura em 07/03/2027 · campo, fut 7 e salão
           </p>
           <h1 className="text-5xl font-bold sm:text-6xl">
             A várzea de São Paulo valendo <span className="text-azul">ponto</span> o ano todo.
@@ -106,8 +90,10 @@ export default async function Inicio({ searchParams }: Props) {
           <div>
             <h2 className="text-2xl font-bold">Times Fundadores</h2>
             <p className="mt-1 max-w-2xl text-suave">
-              Quem entra até {prazo} não paga inscrição, só a mensalidade. São {VAGAS_FUNDADOR} vagas por ranking em
-              cada setor e modalidade. Fundador ganha selo permanente e, se tiver campo ou quadra, a placa oficial.
+              Quem entra até {prazo} é Time Fundador: não paga inscrição, só a mensalidade, e ganha selo permanente e,
+              se tiver campo ou quadra, a placa oficial. Não há limite de inscritos. As inscrições estão abertas agora
+              para o <strong className="text-texto">Setor Norte</strong>; os outros setores entram em breve, pela lista
+              de interesse.
             </p>
           </div>
           <div className="shrink-0 rounded-xl border border-azul/40 px-5 py-3 text-center">
@@ -115,32 +101,34 @@ export default async function Inicio({ searchParams }: Props) {
             <p className="text-sm text-suave">por time, por mês, em 2027</p>
           </div>
         </div>
-        <nav aria-label="Modalidade" className="mt-5 flex flex-wrap gap-2">
-          {MODALIDADES.map((m) => (
-            <Link
-              key={m.slug}
-              href={m.slug === "campo" ? "/#fundadores" : `/?modalidade=${m.slug}#fundadores`}
-              className={m.slug === modalidade ? "selo border-azul bg-azul text-white" : "selo text-suave hover:text-texto"}
-            >
-              {m.nome}
-            </Link>
-          ))}
-        </nav>
-        <table className="mt-3 w-full text-left">
-          <caption className="sr-only">Vagas de fundador no {info.nome.toLowerCase()}</caption>
+        <table className="mt-5 w-full text-left">
+          <caption className="sr-only">Situação das inscrições em cada setor</caption>
           <thead className="text-xs uppercase tracking-wide text-suave">
             <tr>
-              <th className="py-2 font-medium">Setor</th>
-              <th className="py-2 text-right font-medium">Vagas de mandante</th>
-              <th className="py-2 text-right font-medium">Vagas de visitante</th>
+              <th scope="col" className="py-2 font-medium">Setor</th>
+              <th scope="col" className="py-2 text-right font-medium">Inscrições</th>
             </tr>
           </thead>
           <tbody>
             {SETORES.map((s) => (
               <tr key={s.slug} className="border-t border-linha">
                 <td className="py-3 font-semibold">{s.nome}</td>
-                <td className="py-3 text-right text-xl font-bold">{vagasDe(vagas, s.zona, "mandantes")}</td>
-                <td className="py-3 text-right text-xl font-bold">{vagasDe(vagas, s.zona, "visitantes")}</td>
+                <td className="py-3 text-right">
+                  {s.inscricoesAbertas ? (
+                    <Link href="/app/inscrever" className="font-semibold text-azul-claro hover:underline">
+                      Abertas — inscrever meu time
+                    </Link>
+                  ) : (
+                    <a
+                      href="https://ig.me/m/ligametropole"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-suave hover:text-texto hover:underline"
+                    >
+                      Em breve — entrar na lista de interesse
+                    </a>
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -160,6 +148,9 @@ export default async function Inicio({ searchParams }: Props) {
               className="cartao flex items-center justify-between transition hover:border-azul-claro sm:flex-col sm:items-start sm:gap-6"
             >
               <span className="text-lg font-semibold">{s.nome}</span>
+              <span className={s.inscricoesAbertas ? "selo border-azul/60 text-azul-claro" : "selo text-suave"}>
+                {s.inscricoesAbertas ? "Inscrições abertas" : "Em breve"}
+              </span>
               <span className="text-sm text-azul-claro">Ver ranking →</span>
             </Link>
           ))}

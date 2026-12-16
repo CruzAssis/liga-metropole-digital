@@ -7,12 +7,12 @@
   --color-painel-2: #1d2029;
   --color-linha: #2a2e38;
   --color-texto: #ffffff;
-  --color-suave: #9aa3b8;
+  --color-suave: #b3bccd;
   --color-azul: #1d63ed;
-  --color-azul-claro: #4d86f2;
-  --color-verde: #22c55e;
+  --color-azul-claro: #7aa5ff;
+  --color-verde: #4ade80;
   --color-alerta: #f59e0b;
-  --color-erro: #f87171;
+  --color-erro: #ffa3a3;
   --font-display: "Barlow Condensed", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "Barlow", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }

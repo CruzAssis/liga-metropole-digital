@@ -6,11 +6,13 @@ import {
   confrontosSegundaFase,
   ordenarRanking,
   pontos,
+  primeiraDivisaoPorTamanho,
   rankingDoTipo,
   tipoPorMandos,
   type LinhaRanking,
 } from "./regras";
-import { modalidadeDe, nomeDaModalidade } from "./modalidades";
+import { modalidadeDe, modalidadeInvalida, nomeDaModalidade } from "./modalidades";
+import { setorComInscricoesAbertas } from "./setores";
 
 function linha(nome: string, p: Partial<LinhaRanking> = {}): LinhaRanking {
   const base = { vitorias: 0, empates: 0, derrotas: 0, gols_pro: 0, gols_contra: 0, wo: 0, jogos: 0, fair_play: 0 };
@@ -61,6 +63,20 @@ describe("classificação", () => {
     expect(classificadosPorTamanho(48)).toBe(16);
     expect(classificadosPorTamanho(60)).toBe(16);
     expect(classificadosPorTamanho(75)).toBe(16);
+    expect(classificadosPorTamanho(200)).toBe(16);
+  });
+
+  test("primeira divisão pela tabela aprovada, sem limite de inscritos", () => {
+    expect(primeiraDivisaoPorTamanho(0)).toBe(0);
+    expect(primeiraDivisaoPorTamanho(11)).toBe(11);
+    expect(primeiraDivisaoPorTamanho(12)).toBe(20);
+    expect(primeiraDivisaoPorTamanho(29)).toBe(20);
+    expect(primeiraDivisaoPorTamanho(30)).toBe(25);
+    expect(primeiraDivisaoPorTamanho(47)).toBe(25);
+    expect(primeiraDivisaoPorTamanho(48)).toBe(25);
+    expect(primeiraDivisaoPorTamanho(50)).toBe(25);
+    expect(primeiraDivisaoPorTamanho(51)).toBe(30);
+    expect(primeiraDivisaoPorTamanho(120)).toBe(30);
   });
 
   test("ordem: pontos, aproveitamento, vitórias, saldo", () => {
@@ -122,9 +138,27 @@ describe("modalidades", () => {
     expect(modalidadeDe(undefined)).toBe("campo");
   });
 
+  test("modalidade inválida é detectada para redirecionar", () => {
+    expect(modalidadeInvalida("xyz")).toBe(true);
+    expect(modalidadeInvalida("fut7")).toBe(false);
+    expect(modalidadeInvalida(undefined)).toBe(false);
+    expect(modalidadeInvalida("")).toBe(false);
+  });
+
   test("nome para a tela", () => {
     expect(nomeDaModalidade("salao")).toBe("Salão");
     expect(nomeDaModalidade("fut7")).toBe("Fut 7");
     expect(nomeDaModalidade(null)).toBe("Campo");
+  });
+});
+
+describe("setores", () => {
+  test("inscrições abertas só no Norte", () => {
+    expect(setorComInscricoesAbertas("norte")).toBe(true);
+    expect(setorComInscricoesAbertas("sul")).toBe(false);
+    expect(setorComInscricoesAbertas("leste")).toBe(false);
+    expect(setorComInscricoesAbertas("oeste")).toBe(false);
+    expect(setorComInscricoesAbertas("guarulhos")).toBe(false);
+    expect(setorComInscricoesAbertas(null)).toBe(false);
   });
 });

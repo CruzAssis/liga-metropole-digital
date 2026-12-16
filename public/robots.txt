@@ -2,3 +2,5 @@ User-agent: *
 Disallow: /app/
 Disallow: /entrar
 Allow: /
+
+Sitemap: https://liga-metropole-digital.vercel.app/sitemap.xml

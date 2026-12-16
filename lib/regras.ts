@@ -7,10 +7,10 @@ export type RegistrationType = "host" | "mixed" | "visitor";
 
 export const PONTOS = { vitoria: 3, empate: 1, derrota: 0, wo: -1 } as const;
 export const MINIMO_JOGOS_2A_FASE = 6;
-export const TETO_SERIE_A = 60;
-export const VAGAS_FUNDADOR = 30;
 export const MAX_JOGOS_POR_SEMANA = 2;
 export const FIM_PROMOCAO_FUNDADORES = "2027-02-28";
+/** Abertura da temporada 2027. */
+export const ABERTURA_2027 = "2027-03-07";
 /** Mensalidade por time em 2027, em reais. Quem entra até 28/02 não paga inscrição. */
 export const MENSALIDADE_2027 = 99;
 
@@ -27,7 +27,7 @@ export function tipoPorMandos(mandosPorMes: number): TipoTime {
   return "visitante";
 }
 
-/** Recomendação do plano: o misto joga no ranking de mandantes. */
+/** O misto pode entrar sozinho ou mesclar com o outro time; nos dois casos joga no ranking de mandantes. */
 export function rankingDoTipo(tipo: TipoTime): RankingTipo {
   return tipo === "visitante" ? "visitantes" : "mandantes";
 }
@@ -53,12 +53,26 @@ export function pontos(l: { vitorias: number; empates: number; wo: number }): nu
   return PONTOS.vitoria * l.vitorias + PONTOS.empate * l.empates + PONTOS.wo * l.wo;
 }
 
-/** 8 classificados com 12 a 47 times no ranking; 16 com 48 a 60; nenhum abaixo de 12. */
+/**
+ * Mata-mata por ranking (mandantes e visitantes separados), tabela aprovada:
+ * menos de 12 times, nenhum; 12 a 47, os 8 primeiros; 48 ou mais, os 16 melhores.
+ * Não há limite de inscritos no ranking.
+ */
 export function classificadosPorTamanho(timesNoRanking: number): 0 | 8 | 16 {
-  const n = Math.min(timesNoRanking, TETO_SERIE_A);
-  if (n >= 48) return 16;
-  if (n >= 12) return 8;
+  if (timesNoRanking >= 48) return 16;
+  if (timesNoRanking >= 12) return 8;
   return 0;
+}
+
+/**
+ * Primeira divisão por ranking, tabela aprovada: menos de 12, ficam todos;
+ * 12 a 29, os 20 primeiros; 30 a 50, os 25 primeiros; 51 ou mais, os 30 primeiros.
+ */
+export function primeiraDivisaoPorTamanho(timesNoRanking: number): number {
+  if (timesNoRanking < 12) return timesNoRanking;
+  if (timesNoRanking <= 29) return 20;
+  if (timesNoRanking <= 50) return 25;
+  return 30;
 }
 
 export interface LinhaRanking {
