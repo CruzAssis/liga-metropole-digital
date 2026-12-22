@@ -7,12 +7,12 @@ const SECOES = [
   {
     titulo: "O que é a Liga Metrópole SP",
     texto:
-      "A Liga Metrópole SP organiza rankings de futebol amador por setor e modalidade (campo, fut 7 e salão). Mandantes e visitantes têm rankings próprios. Todo jogo entre times da Liga, na mesma modalidade, vale ponto no ranking do setor de cada time.",
+      "A Liga Metrópole SP organiza rankings de futebol amador por setor. Em 2027, começa pelo futebol de campo no Setor Norte. Mandantes e visitantes têm rankings próprios. Todo jogo entre times da Liga, na mesma modalidade, vale ponto no ranking do setor de cada time.",
   },
   {
     titulo: "Conta e inscrição do time",
     texto:
-      "Para inscrever um time, o diretor cria uma conta e envia os dados do time. A inscrição passa pela conferência e aprovação da organização. As inscrições estão abertas, por enquanto, apenas para o Setor Norte, sem limite de inscritos. Time misto pode entrar sozinho ou mesclar com o time com quem divide o campo ou a quadra; nos dois casos, joga no ranking de mandantes.",
+      "Para inscrever um time, o diretor cria uma conta e envia os dados do time. A inscrição passa pela conferência e aprovação da organização. As inscrições estão abertas, por enquanto, apenas para times de campo do Setor Norte, sem limite de inscritos. Time misto pode entrar sozinho ou mesclar com o time com quem divide o campo; nos dois casos, joga no ranking de mandantes.",
   },
   {
     titulo: "Idade",
@@ -22,7 +22,7 @@ const SECOES = [
   {
     titulo: "Valores",
     texto:
-      "A mensalidade é de R$ 99 por time em 2027. Quem entra até 28/02/2027 é Time Fundador e não paga inscrição. A abertura da temporada 2027 é em 07/03/2027.",
+      "A mensalidade é de R$ 99 por time em 2027, o primeiro ano da Liga, com cobrança a partir de março. Quem entra até 28/02/2027 é Time Fundador e não paga inscrição. A abertura da temporada 2027 é em 07/03/2027.",
   },
   {
     titulo: "Jogos, placares e classificação",
@@ -32,7 +32,7 @@ const SECOES = [
   {
     titulo: "Quem responde pelo jogo",
     texto:
-      "Na 1ª fase, quem organiza cada jogo são os dois times: o mandante responde pelo campo ou pela quadra, e a arbitragem é combinada entre os dois. A Liga registra o resultado, monta o ranking e decide as disputas de placar.",
+      "Na 1ª fase, quem organiza cada jogo são os dois times: o mandante responde pelo campo, e a arbitragem é combinada entre os dois. A Liga registra o resultado, monta o ranking e decide as disputas de placar.",
   },
   {
     titulo: "Responsabilidades",

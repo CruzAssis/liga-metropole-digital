@@ -46,9 +46,8 @@ export default async function MarcarJogo({ searchParams }: Props) {
       <div>
         <h1 className="text-3xl font-bold">Marcar jogo</h1>
         <p className="mt-2 text-suave">
-          {meu.nome} · {modalidade.nome}. Todo jogo entre times da Liga na mesma modalidade vale ponto, inclusive contra
-          times de outros setores. Você cria o convite aqui, manda no WhatsApp do outro diretor e ele aceita com um
-          toque.
+          {meu.nome} · {modalidade.nome}. Todo jogo entre times da Liga vale ponto, inclusive contra times de outros
+          setores. Você cria o convite aqui, manda no WhatsApp do outro diretor e ele aceita com um toque.
         </p>
       </div>
 

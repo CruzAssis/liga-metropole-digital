@@ -25,6 +25,7 @@ export default async function AreaTorcedor({ searchParams }: Props) {
   const seguidos = (sg ?? []) as Seguido[];
   const avisos = (av ?? []) as Aviso[];
   const idsSeguidos = new Set(seguidos.map((s) => s.team_id));
+  const abas = MODALIDADES.filter((m) => m.inscricoesAbertas || m.slug === modalidade);
   const times = (lista ?? []) as TimeSetor[];
 
   return (
@@ -64,22 +65,24 @@ export default async function AreaTorcedor({ searchParams }: Props) {
 
       <section className="cartao flex flex-col gap-4">
         <h2 className="text-xl font-bold">Seguir times</h2>
-        <nav aria-label="Modalidade" className="flex flex-wrap gap-2">
-          {MODALIDADES.map((m) => (
-            <Link
-              key={m.slug}
-              href={`/app/torcedor?setor=${setor.slug}&modalidade=${m.slug}`}
-              className={m.slug === modalidade ? "selo border-azul bg-azul text-white" : "selo text-suave hover:text-texto"}
-            >
-              {m.nome}
-            </Link>
-          ))}
-        </nav>
+        {abas.length > 1 && (
+          <nav aria-label="Modalidade" className="flex flex-wrap gap-2">
+            {abas.map((m) => (
+              <Link
+                key={m.slug}
+                href={`/app/torcedor?setor=${setor.slug}&modalidade=${m.slug}`}
+                className={m.slug === modalidade ? "selo border-azul bg-azul text-white" : "selo text-suave hover:text-texto"}
+              >
+                {m.nome}
+              </Link>
+            ))}
+          </nav>
+        )}
         <nav aria-label="Setor" className="flex flex-wrap gap-2">
           {SETORES.map((s) => (
             <Link
               key={s.slug}
-              href={`/app/torcedor?setor=${s.slug}&modalidade=${modalidade}`}
+              href={`/app/torcedor?setor=${s.slug}${modalidade === "campo" ? "" : `&modalidade=${modalidade}`}`}
               className={s.slug === setor.slug ? "selo border-azul-claro text-texto" : "selo text-suave hover:text-texto"}
             >
               {s.nome}
@@ -87,7 +90,7 @@ export default async function AreaTorcedor({ searchParams }: Props) {
           ))}
         </nav>
         {times.length === 0 ? (
-          <p className="text-sm text-suave">Nenhum time aprovado neste setor e modalidade ainda.</p>
+          <p className="text-sm text-suave">Nenhum time aprovado neste setor ainda.</p>
         ) : (
           <ul className="flex flex-col gap-2">
             {times.map((t) => {

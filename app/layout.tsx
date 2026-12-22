@@ -31,7 +31,7 @@ export const metadata: Metadata = {
     template: "%s · Liga Metrópole SP",
   },
   description:
-    "Mandantes e visitantes de 5 setores de São Paulo: todo jogo entre times da Liga vale ponto, com mata-mata e final no fim do ano. Inscrições abertas no Setor Norte; abertura em 07/03/2027.",
+    "Para time de campo da Zona Norte: todo jogo entre times da Liga vale ponto no ranking, com mata-mata e final no fim do ano. Inscrições abertas; abertura em 07/03/2027.",
   icons: { icon: "/favicon.png", apple: "/icons/icon-192.png" },
   // A imagem da prévia (WhatsApp, Instagram) é app/opengraph-image.jpg.
   openGraph: { type: "website", locale: "pt_BR", siteName: "Liga Metrópole SP" },

@@ -1,5 +1,15 @@
 const BASE = "http://interno.invalid";
 
+/** O Google falhou ou a pessoa desistiu: volta para a entrada sem perder o convite ou a inscrição que a trouxe. */
+export function falhaDoGoogle(destino: string): string {
+  const parametros = new URLSearchParams({ erro: "google" });
+  if (destino !== "/app") {
+    parametros.set("modo", "cadastro");
+    parametros.set("voltar", destino);
+  }
+  return `/entrar?${parametros}`;
+}
+
 /**
  * Para onde ir depois de entrar. Só aceita caminho deste site: "//outro.com", "/\outro.com" e
  * variações que o navegador leria como outro endereço viram o painel.

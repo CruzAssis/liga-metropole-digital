@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { destinoSeguro } from "@/lib/destino";
+import { destinoSeguro, falhaDoGoogle } from "@/lib/destino";
 import { criarClienteServidor } from "@/lib/supabase/server";
 
 // Volta do login com Google e dos links de e-mail (confirmação e senha nova):
@@ -15,6 +15,6 @@ export async function GET(request: Request) {
     if (!error) return NextResponse.redirect(new URL(destino, url.origin));
   }
   // O link de senha só abre no mesmo navegador em que foi pedido, e uma vez só.
-  const erro = destino === "/entrar/redefinir" ? "/entrar?modo=recuperar&erro=link" : "/entrar?erro=google";
+  const erro = destino === "/entrar/redefinir" ? "/entrar?modo=recuperar&erro=link" : falhaDoGoogle(destino);
   return NextResponse.redirect(new URL(erro, url.origin));
 }

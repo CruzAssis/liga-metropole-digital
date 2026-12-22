@@ -46,9 +46,6 @@ export function Cabecalho() {
             <Link href="/#setores" className="link-nav hidden md:inline-flex">
               Rankings
             </Link>
-            <Link href="/#modalidades" className="link-nav hidden lg:inline-flex">
-              Modalidades
-            </Link>
             <Link href="/#como-funciona" className="link-nav hidden md:inline-flex">
               Como funciona
             </Link>
@@ -104,7 +101,6 @@ const COLUNAS_RODAPE = [
     titulo: "A Liga",
     links: [
       { href: "/#setores", texto: "Setores e rankings" },
-      { href: "/#modalidades", texto: "Modalidades" },
       { href: "/#como-funciona", texto: "Como funciona" },
       { href: "/#calendario", texto: "Calendário 2027" },
       { href: "/#duvidas", texto: "Dúvidas" },
@@ -201,7 +197,7 @@ export function Rodape() {
         </div>
 
         <div className="mt-10 flex flex-col gap-2 border-t border-linha pt-6 text-sm text-suave sm:flex-row sm:items-center sm:justify-between">
-          <p>Liga Metrópole SP · campo, fut 7 e salão · rankings de mandantes e visitantes</p>
+          <p>Liga Metrópole SP · futebol de campo · rankings de mandantes e visitantes</p>
           <p>R$ 99/mês por time em 2027 · fundador sem inscrição até 28/02/2027</p>
         </div>
       </div>

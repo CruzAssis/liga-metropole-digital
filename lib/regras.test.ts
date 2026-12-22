@@ -11,7 +11,13 @@ import {
   tipoPorMandos,
   type LinhaRanking,
 } from "./regras";
-import { modalidadeDe, modalidadeInvalida, nomeDaModalidade } from "./modalidades";
+import {
+  modalidadeComInscricoesAbertas,
+  modalidadeDe,
+  modalidadeInvalida,
+  MODALIDADES_ABERTAS,
+  nomeDaModalidade,
+} from "./modalidades";
 import { setorComInscricoesAbertas } from "./setores";
 
 function linha(nome: string, p: Partial<LinhaRanking> = {}): LinhaRanking {
@@ -143,6 +149,14 @@ describe("modalidades", () => {
     expect(modalidadeInvalida("fut7")).toBe(false);
     expect(modalidadeInvalida(undefined)).toBe(false);
     expect(modalidadeInvalida("")).toBe(false);
+  });
+
+  test("em 2027, só o campo recebe inscrição", () => {
+    expect(MODALIDADES_ABERTAS.map((m) => m.slug)).toEqual(["campo"]);
+    expect(modalidadeComInscricoesAbertas("campo")).toBe(true);
+    expect(modalidadeComInscricoesAbertas("fut7")).toBe(false);
+    expect(modalidadeComInscricoesAbertas("salao")).toBe(false);
+    expect(modalidadeComInscricoesAbertas("xyz")).toBe(false);
   });
 
   test("nome para a tela", () => {

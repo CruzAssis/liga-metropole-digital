@@ -11,8 +11,10 @@ export const MAX_JOGOS_POR_SEMANA = 2;
 export const FIM_PROMOCAO_FUNDADORES = "2027-02-28";
 /** Abertura da temporada 2027. */
 export const ABERTURA_2027 = "2027-03-07";
-/** Mensalidade por time em 2027, em reais. Quem entra até 28/02 não paga inscrição. */
+/** Mensalidade por time em 2027, o primeiro ano, em reais. Quem entra até 28/02 não paga inscrição. */
 export const MENSALIDADE_2027 = 99;
+/** A primeira mensalidade é cobrada neste mês. */
+export const PRIMEIRA_MENSALIDADE = "março";
 
 /**
  * Pela resposta "quantas vezes por mês o time tem o campo ou a quadra" (0 a 4):

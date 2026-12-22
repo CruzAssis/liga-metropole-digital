@@ -76,7 +76,7 @@ export function Checkin({ matchId }: { matchId: string }) {
           className="campo file:mr-3 file:rounded-lg file:border-0 file:bg-azul file:px-3 file:py-1.5 file:text-white"
           onChange={(e) => setArquivo(e.target.files?.[0] ?? null)}
         />
-        <span className="ajuda">A foto e a localização provam que o jogo aconteceu e viram o card da rodada.</span>
+        <span className="ajuda">A foto e a localização provam que o jogo aconteceu. A foto pode aparecer na divulgação da rodada.</span>
       </label>
       <button type="button" className="botao" onClick={enviar} disabled={estado.enviando}>
         {estado.enviando ? "Enviando…" : "Fazer check-in"}

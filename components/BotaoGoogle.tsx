@@ -1,10 +1,13 @@
+import Link from "next/link";
 import { entrarComGoogle } from "@/app/entrar/actions";
 
-export function BotaoGoogle({ voltar }: { voltar: string }) {
+const LINK = "rounded font-semibold text-azul-claro underline underline-offset-4";
+
+export function BotaoGoogle({ voltar, cadastro = false }: { voltar: string; cadastro?: boolean }) {
   return (
-    <form action={entrarComGoogle}>
+    <form action={entrarComGoogle} className="flex flex-col gap-2.5">
       <input type="hidden" name="voltar" value={voltar} />
-      <button type="submit" className="botao-secundario w-full">
+      <button type="submit" className="botao-secundario min-h-12 w-full">
         <svg aria-hidden viewBox="0 0 48 48" className="size-5">
           <path
             fill="#FFC107"
@@ -23,8 +26,19 @@ export function BotaoGoogle({ voltar }: { voltar: string }) {
             d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"
           />
         </svg>
-        Entrar com Google
+        {cadastro ? "Criar conta com Google" : "Entrar com Google"}
       </button>
+      <p className="text-center text-xs leading-relaxed text-suave">
+        Ao continuar com o Google, você aceita os{" "}
+        <Link href="/termos" target="_blank" className={LINK}>
+          Termos de Uso
+        </Link>{" "}
+        e a{" "}
+        <Link href="/privacidade" target="_blank" className={LINK}>
+          Política de Privacidade
+        </Link>
+        .
+      </p>
     </form>
   );
 }

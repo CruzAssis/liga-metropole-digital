@@ -48,11 +48,13 @@ function Tabela({
   titulo,
   linhas,
   inscricoesAbertas,
+  aindaFechado,
   nomeDoSetorAtual,
 }: {
   titulo: string;
   linhas: LinhaRankingBanco[];
   inscricoesAbertas: boolean;
+  aindaFechado: string;
   nomeDoSetorAtual: string;
 }) {
   const ordenadas = ordenarRanking(linhas);
@@ -92,7 +94,7 @@ function Tabela({
           <p className="max-w-prose text-suave">
             {inscricoesAbertas
               ? "Seja o primeiro fundador deste ranking. Quem entra até 28/02/2027 é Time Fundador, sem inscrição e sem limite de inscritos."
-              : `As inscrições do Setor ${nomeDoSetorAtual} abrem em breve. Entre na lista de interesse e a Liga avisa quando abrir.`}
+              : `${aindaFechado} Entre na lista de interesse e a Liga avisa quando abrir.`}
           </p>
           {inscricoesAbertas ? (
             <Link href="/app/inscrever" className={`botao w-full sm:w-auto ${FOCO}`}>
@@ -200,6 +202,12 @@ export default async function PaginaSetor({ params, searchParams }: Props) {
   const modalidade = modalidadeDe(parametroModalidade);
   const info = infoDaModalidade(modalidade);
   const linhas = await carregarRanking(setor.zona, modalidade);
+  const abertas = setor.inscricoesAbertas && info.inscricoesAbertas;
+  const aindaFechado = info.inscricoesAbertas
+    ? `As inscrições do Setor ${setor.nome} ainda não abriram.`
+    : `As inscrições de ${info.nome.toLowerCase()} ainda não abriram.`;
+  // Só o que recebe inscrição aparece como aba. Quem chega por um link antigo de fut 7 ou salão vê a dele e a volta.
+  const abas = MODALIDADES.filter((m) => m.inscricoesAbertas || m.slug === modalidade);
 
   return (
     <div className="flex flex-col gap-6 py-10">
@@ -213,7 +221,7 @@ export default async function PaginaSetor({ params, searchParams }: Props) {
 
         <div className="flex flex-col gap-2">
           <p>
-            {setor.inscricoesAbertas ? (
+            {abertas ? (
               <span className="selo border-verde/60 text-verde">
                 <span aria-hidden="true" className="mr-1.5 size-2 rounded-full bg-verde" />
                 Inscrições abertas
@@ -229,17 +237,17 @@ export default async function PaginaSetor({ params, searchParams }: Props) {
             Setor {setor.nome} <span className="text-suave">· {info.nome}</span>
           </h1>
           <p className="max-w-prose text-suave">
-            Liga Metrópole SP, temporada {TEMPORADA_ATUAL}, abertura em 07/03/2027. {info.nome} ({info.detalhe}): todo
-            jogo entre times da Liga na mesma modalidade vale ponto, inclusive contra times de outros setores.
+            Liga Metrópole SP, {info.detalhe}, temporada {TEMPORADA_ATUAL}, abertura em 07/03/2027. Todo jogo entre
+            times da Liga vale ponto, inclusive contra times de outros setores.
           </p>
         </div>
 
         <div className="cartao flex flex-col gap-3 border-l-4 border-l-azul sm:flex-row sm:items-center">
-          {setor.inscricoesAbertas ? (
+          {abertas ? (
             <>
               <p className="flex-1 text-suave">
-                <strong className="text-texto">Inscrições abertas no Setor Norte</strong>, sem limite de inscritos.
-                Fundador sem inscrição até 28/02/2027.
+                <strong className="text-texto">Inscrições abertas para time de campo do Setor Norte</strong>, sem limite
+                de inscritos. Fundador sem inscrição até 28/02/2027.
               </p>
               <Link href="/app/inscrever" className={`botao w-full shrink-0 sm:w-auto ${FOCO}`}>
                 Inscrever meu time
@@ -248,8 +256,8 @@ export default async function PaginaSetor({ params, searchParams }: Props) {
           ) : (
             <>
               <p className="flex-1 text-suave">
-                <strong className="text-texto">As inscrições do Setor {setor.nome} ainda não abriram.</strong> Por
-                enquanto, só o Setor Norte recebe inscrição. Entre na lista de interesse pelo direct @ligametropole.
+                <strong className="text-texto">{aindaFechado}</strong> Por enquanto, a Liga recebe só time de campo do
+                Setor Norte. Entre na lista de interesse pelo direct @ligametropole.
               </p>
               <a
                 href={LISTA_DE_INTERESSE}
@@ -263,26 +271,30 @@ export default async function PaginaSetor({ params, searchParams }: Props) {
           )}
         </div>
 
-        <nav aria-label="Modalidade" className="grid grid-cols-3 gap-2">
-          {MODALIDADES.map((m) => {
-            const ativa = m.slug === modalidade;
-            return (
-              <Link
-                key={m.slug}
-                href={linkDoRanking(setor.slug, m.slug)}
-                aria-current={ativa ? "page" : undefined}
-                className={`flex min-h-14 flex-col items-center justify-center rounded-xl border px-2 py-2 text-center transition ${FOCO} ${
-                  ativa
-                    ? "border-azul bg-azul text-white"
-                    : "border-linha bg-painel text-suave hover:border-azul-claro hover:text-texto"
-                }`}
-              >
-                <span className="font-display text-xl font-bold uppercase leading-none">{m.nome}</span>
-                <span className={`mt-1 text-xs leading-none ${ativa ? "text-white/85" : "text-suave"}`}>{m.detalhe}</span>
-              </Link>
-            );
-          })}
-        </nav>
+        {abas.length > 1 && (
+          <nav aria-label="Modalidade" className="flex gap-2">
+            {abas.map((m) => {
+              const ativa = m.slug === modalidade;
+              return (
+                <Link
+                  key={m.slug}
+                  href={linkDoRanking(setor.slug, m.slug)}
+                  aria-current={ativa ? "page" : undefined}
+                  className={`flex min-h-14 flex-1 flex-col items-center justify-center rounded-xl border px-2 py-2 text-center transition ${FOCO} ${
+                    ativa
+                      ? "border-azul bg-azul text-white"
+                      : "border-linha bg-painel text-suave hover:border-azul-claro hover:text-texto"
+                  }`}
+                >
+                  <span className="font-display text-xl font-bold uppercase leading-none">{m.nome}</span>
+                  <span className={`mt-1 text-xs leading-none ${ativa ? "text-white/85" : "text-suave"}`}>
+                    {m.detalhe}
+                  </span>
+                </Link>
+              );
+            })}
+          </nav>
+        )}
 
         <nav aria-label="Setor" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
           {SETORES.map((s) => {
@@ -310,7 +322,7 @@ export default async function PaginaSetor({ params, searchParams }: Props) {
         <section className="cartao flex flex-col items-start gap-3">
           <h2 className="text-2xl font-bold">Ranking em breve</h2>
           <p className="text-suave">O ranking ainda não está disponível. Volte em breve.</p>
-          {setor.inscricoesAbertas ? (
+          {abertas ? (
             <Link href="/app/inscrever" className={`botao w-full sm:w-auto ${FOCO}`}>
               Inscrever meu time
             </Link>
@@ -329,13 +341,15 @@ export default async function PaginaSetor({ params, searchParams }: Props) {
         <div className="grid gap-6">
           <Tabela
             titulo="Ranking de mandantes"
-            inscricoesAbertas={setor.inscricoesAbertas}
+            inscricoesAbertas={abertas}
+            aindaFechado={aindaFechado}
             nomeDoSetorAtual={setor.nome}
             linhas={linhas.filter((l) => l.ranking_tipo === "mandantes")}
           />
           <Tabela
             titulo="Ranking de visitantes"
-            inscricoesAbertas={setor.inscricoesAbertas}
+            inscricoesAbertas={abertas}
+            aindaFechado={aindaFechado}
             nomeDoSetorAtual={setor.nome}
             linhas={linhas.filter((l) => l.ranking_tipo === "visitantes")}
           />

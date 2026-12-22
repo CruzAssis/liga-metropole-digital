@@ -172,7 +172,16 @@ export function FormularioLogin({ destino, linkRecuperar }: { destino: string; l
   );
 }
 
-export function FormularioCadastro({ destino, tipoInicial }: { destino: string; tipoInicial: TipoConta }) {
+export function FormularioCadastro({
+  destino,
+  tipoInicial,
+  tipoFixo = false,
+}: {
+  destino: string;
+  tipoInicial: TipoConta;
+  /** Quem veio de um convite ou da inscrição já tem perfil certo: não precisa escolher. */
+  tipoFixo?: boolean;
+}) {
   const [erros, setErros] = useState<Erros>({});
 
   function validar(dados: FormData) {
@@ -194,28 +203,32 @@ export function FormularioCadastro({ destino, tipoInicial }: { destino: string; 
   return (
     <Formulario acao={criarConta} validar={validar} className="flex flex-col gap-5">
       <input type="hidden" name="voltar" value={destino} />
-      <fieldset className="flex flex-col gap-2.5">
-        <legend className="rotulo text-base">Você é</legend>
-        <p className="ajuda">Escolha o perfil que combina com você. A conta muda conforme o perfil.</p>
-        {TIPOS.map((t) => (
-          <label
-            key={t}
-            className="flex min-h-[4.5rem] cursor-pointer items-center gap-3.5 rounded-2xl border border-linha bg-painel-2 px-4 py-3.5 transition has-[:checked]:border-azul has-[:checked]:bg-azul/10 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-azul-claro"
-          >
-            <input
-              type="radio"
-              name="tipo"
-              value={t}
-              defaultChecked={t === tipoInicial}
-              className="size-5 shrink-0 accent-azul"
-            />
-            <span>
-              <span className="block text-base font-semibold">{NOME_DA_CONTA[t]}</span>
-              <span className="mt-0.5 block text-sm leading-snug text-suave">{DESCRICAO_DA_CONTA[t]}</span>
-            </span>
-          </label>
-        ))}
-      </fieldset>
+      {tipoFixo ? (
+        <input type="hidden" name="tipo" value={tipoInicial} />
+      ) : (
+        <fieldset className="flex flex-col gap-2.5">
+          <legend className="rotulo text-base">Você é</legend>
+          <p className="ajuda">Escolha o perfil que combina com você. A conta muda conforme o perfil.</p>
+          {TIPOS.map((t) => (
+            <label
+              key={t}
+              className="flex min-h-[4.5rem] cursor-pointer items-center gap-3.5 rounded-2xl border border-linha bg-painel-2 px-4 py-3.5 transition has-[:checked]:border-azul has-[:checked]:bg-azul/10 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-azul-claro"
+            >
+              <input
+                type="radio"
+                name="tipo"
+                value={t}
+                defaultChecked={t === tipoInicial}
+                className="size-5 shrink-0 accent-azul"
+              />
+              <span>
+                <span className="block text-base font-semibold">{NOME_DA_CONTA[t]}</span>
+                <span className="mt-0.5 block text-sm leading-snug text-suave">{DESCRICAO_DA_CONTA[t]}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      )}
       <CampoTexto
         nome="nome"
         rotulo="Seu nome"

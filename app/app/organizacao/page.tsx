@@ -66,10 +66,11 @@ export default async function Organizacao({ searchParams }: Props) {
   const recusados = times.filter((x) => x.status === "rejected");
   const { disputas, semDesfecho, andamento, convites, encerrados } = separarJogos(jogos);
 
+  // Disputas e jogos sem desfecho só têm seção na página quando existe algum: zerado, o número não vira link.
   const numeros = [
     { href: "#inscricoes", rotulo: "inscrições", total: inscricoes.length, urgente: true },
-    { href: "#disputas", rotulo: "disputas", total: disputas.length, urgente: true },
-    { href: "#sem-desfecho", rotulo: "sem desfecho", total: semDesfecho.length, urgente: true },
+    { href: disputas.length ? "#disputas" : null, rotulo: "disputas", total: disputas.length, urgente: true },
+    { href: semDesfecho.length ? "#sem-desfecho" : null, rotulo: "sem desfecho", total: semDesfecho.length, urgente: true },
     { href: "#times", rotulo: "times na Liga", total: aprovados.length, urgente: false },
   ];
   const pendencias = inscricoes.length + disputas.length + semDesfecho.length;
@@ -89,20 +90,24 @@ export default async function Organizacao({ searchParams }: Props) {
           </p>
         </div>
         <nav aria-label="Resumo" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {numeros.map((n) => (
-            <a
-              key={n.href}
-              href={n.href}
-              className={`cartao cartao-link p-4 ${n.urgente && n.total > 0 ? "border-alerta/60" : ""}`}
-            >
-              <span
-                className={`block font-display text-3xl font-bold ${n.urgente && n.total > 0 ? "text-alerta" : ""}`}
-              >
-                {n.total}
-              </span>
-              <span className="text-sm text-suave">{n.rotulo}</span>
-            </a>
-          ))}
+          {numeros.map((n) => {
+            const alerta = n.urgente && n.total > 0;
+            const numero = (
+              <>
+                <span className={`block font-display text-3xl font-bold ${alerta ? "text-alerta" : ""}`}>{n.total}</span>
+                <span className="text-sm text-suave">{n.rotulo}</span>
+              </>
+            );
+            return n.href ? (
+              <a key={n.rotulo} href={n.href} className={`cartao cartao-link p-4 ${alerta ? "border-alerta/60" : ""}`}>
+                {numero}
+              </a>
+            ) : (
+              <div key={n.rotulo} className="cartao p-4">
+                {numero}
+              </div>
+            );
+          })}
         </nav>
       </div>
 

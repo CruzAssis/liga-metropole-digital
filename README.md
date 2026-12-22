@@ -6,6 +6,10 @@ Guarulhos) tem um ranking de mandantes e um de visitantes em cada modalidade: ca
 salão (futsal). Em 2027, cada time paga R$ 99 por mês, e quem entra até 28/02 não paga inscrição. O plano completo
 está no doc "Liga Metrópole SP — Plano 2027".
 
+**Foco de 2027: times de campo da Zona Norte.** Só o Setor Norte e só a modalidade campo recebem inscrição; o resto vai
+para a lista de interesse. Para abrir outro setor, mude `inscricoesAbertas` em `lib/setores.ts`; para abrir fut 7 ou
+salão, mude em `lib/modalidades.ts` e revise os textos da página inicial, que falam só de campo.
+
 O banco é o mesmo Supabase do app antigo, com os dados preservados. O app não lê nem grava tabela direto: tudo passa
 pelas funções `v2_*`, que conferem quem está pedindo.
 
@@ -14,10 +18,10 @@ pelas funções `v2_*`, que conferem quem está pedindo.
 | Parte | O que faz |
 | --- | --- |
 | Site público | Início com preço, prazo dos Times Fundadores e dúvidas; rankings por setor e modalidade (mandantes e visitantes); termos e privacidade |
-| Conta | Diretor, jogador ou torcedor, com e-mail e senha. O botão do Google aparece sozinho quando o provedor é ligado no Supabase |
-| Inscrição | O diretor escolhe a modalidade e deixa o WhatsApp; o tipo sai da resposta "com que frequência vocês têm o campo ou a quadra" (mandante, misto ou visitante). Um time por diretor em cada modalidade. Inscrição recusada mostra o motivo e pode ser refeita |
+| Conta | Diretor, jogador ou torcedor, com e-mail e senha. O botão do Google aparece sozinho quando o provedor é ligado no Supabase, menos dentro do navegador do Instagram e de outros aplicativos, onde o Google recusa o login |
+| Inscrição | O diretor deixa o WhatsApp e diz com que frequência o time tem campo; o tipo sai dessa resposta (mandante, misto ou visitante). Um time por diretor em cada modalidade. Inscrição recusada mostra o motivo e pode ser refeita |
 | Organização | Painel em `/app/organizacao`: aprovar e recusar times, falar com cada diretor no WhatsApp, decidir placar em disputa, lançar W.O., cancelar jogo e corrigir resultado recente |
-| Elenco | O diretor manda um link; o jogador cria a conta e entra no elenco. Confirmação de presença por jogo |
+| Elenco | O diretor manda um link pelo WhatsApp (`/app/jogador?codigo=…`). Quem não tem conta cai em "Criar conta", já como jogador, e volta para o elenco com o código preenchido. Confirmação de presença por jogo |
 | Marcar jogo | Convite para qualquer time aprovado da mesma modalidade, de qualquer setor, com mensagem pronta para o WhatsApp do outro diretor. Jogo marcado só cai quando os dois concordam |
 | Dia do jogo | Check-in com foto e localização, placar lançado pelo time da casa, confirmação ou contestação pelo visitante |
 | Depois do jogo | Avaliação do adversário (reputação), craque do jogo por voto e confirmação automática do placar em 48 h |
@@ -55,6 +59,11 @@ As regras ficam em dois lugares que dizem a mesma coisa: `lib/regras.ts` (com te
    reserva diária e precisa de `SUPABASE_SERVICE_ROLE_KEY` e `CRON_SECRET`.
 6. **E-mail de senha.** O link de "esqueci a senha" sai pelo Supabase, e o envio padrão dele é só para teste.
    Configure um SMTP próprio em Authentication → Emails antes de divulgar.
+
+7. **Entrar com o Google.** No Google Cloud (a conta precisa ter verificação em duas etapas), crie um projeto, preencha
+   a tela de consentimento e crie um cliente OAuth do tipo "Aplicativo da Web" com o redirecionamento
+   `https://<projeto>.supabase.co/auth/v1/callback` (o endereço completo aparece na tela do Google, no Supabase). Cole o ID
+   e a chave secreta em Authentication → Sign In / Providers → Google. O botão aparece no site em até 5 minutos.
 
 ## Rodar no computador
 

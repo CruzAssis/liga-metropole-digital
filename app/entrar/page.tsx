@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { BotaoGoogle } from "@/components/BotaoGoogle";
 import { BotaoWhatsapp } from "@/components/BotaoWhatsapp";
@@ -6,15 +7,34 @@ import { FormularioCadastro, FormularioLogin, FormularioRecuperar } from "@/comp
 import { tipoDaConta } from "@/lib/conta";
 import { falarComALiga } from "@/lib/contato";
 import { destinoSeguro } from "@/lib/destino";
+import { navegadorDeAplicativo } from "@/lib/navegador";
 import { googleLigado } from "@/lib/provedores";
 
 type Props = { searchParams: Promise<{ modo?: string; voltar?: string; tipo?: string; erro?: string }> };
 
+const CONVITE_DO_ELENCO = "/app/jogador?codigo=";
+const INSCRICAO = "/app/inscrever";
+
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
-  const { modo } = await searchParams;
-  if (modo === "cadastro") return { title: "Criar conta" };
+  const { modo, voltar } = await searchParams;
   if (modo === "recuperar") return { title: "Recuperar senha" };
-  return { title: "Entrar" };
+  // O convite do elenco e o link de inscrição caem aqui para quem não tem conta: é este título que
+  // aparece na prévia do WhatsApp quando alguém manda um deles.
+  const destino = destinoSeguro(voltar);
+  if (destino.startsWith(CONVITE_DO_ELENCO)) {
+    return {
+      title: "Entre no elenco do seu time",
+      description: "Crie sua conta de jogador, entre no elenco e confirme presença nos jogos pelo celular.",
+    };
+  }
+  if (destino.startsWith(INSCRICAO)) {
+    return {
+      title: "Inscreva seu time",
+      description:
+        "Para time de campo da Zona Norte. R$ 99 por mês, o time todo, e sem inscrição para quem entra até 28/02/2027.",
+    };
+  }
+  return { title: modo === "cadastro" ? "Criar conta" : "Entrar" };
 }
 
 const AVISOS: Record<string, string> = {
@@ -30,10 +50,11 @@ export default async function PaginaEntrar({ searchParams }: Props) {
   const recuperar = modo === "recuperar";
   const destino = destinoSeguro(voltar);
   // Quem veio de "Inscrever meu time" é diretor, salvo escolha explícita na URL.
-  const tipoInicial = tipoDaConta(tipo) ?? (destino.startsWith("/app/inscrever") ? "diretor" : "jogador");
-  const veioInscrever = destino.startsWith("/app/inscrever");
-  const veioDoElenco = destino.startsWith("/app/jogador?codigo=");
+  const veioInscrever = destino.startsWith(INSCRICAO);
+  const veioDoElenco = destino.startsWith(CONVITE_DO_ELENCO);
+  const tipoInicial = tipoDaConta(tipo) ?? (veioInscrever ? "diretor" : "jogador");
   const google = !recuperar && (await googleLigado());
+  const embutido = google && navegadorDeAplicativo((await headers()).get("user-agent"));
   const aviso = erro ? AVISOS[erro] : undefined;
 
   const parametros = new URLSearchParams();
@@ -75,7 +96,9 @@ export default async function PaginaEntrar({ searchParams }: Props) {
               ? "Digite o e-mail da sua conta. A gente envia um link para você criar uma senha nova."
               : veioInscrever
                 ? "Entre com sua conta de diretor e você volta direto para a inscrição do time."
-                : "Diretor, jogador ou torcedor: entre para acompanhar seu time na Liga."}
+                : veioDoElenco
+                  ? "Entre com sua conta e você volta direto para o elenco do seu time."
+                  : "Diretor, jogador ou torcedor: entre para acompanhar seu time na Liga."}
         </p>
       </div>
 
@@ -123,9 +146,15 @@ export default async function PaginaEntrar({ searchParams }: Props) {
                 Criar conta
               </Link>
             </nav>
-            {google && (
+            {embutido && (
+              <p className="rounded-xl border border-linha bg-painel-2 px-4 py-3 text-sm leading-relaxed text-suave">
+                Quer usar sua conta do Google? Abra esta página no navegador do celular: toque nos três pontinhos e em
+                abrir no navegador. Aqui dentro, use e-mail e senha.
+              </p>
+            )}
+            {google && !embutido && (
               <>
-                <BotaoGoogle voltar={destino} />
+                <BotaoGoogle voltar={destino} cadastro={cadastro} />
                 <p className="flex items-center gap-3 text-xs tracking-widest text-suave uppercase">
                   <span className="h-px flex-1 bg-linha" />
                   ou com e-mail
@@ -134,7 +163,11 @@ export default async function PaginaEntrar({ searchParams }: Props) {
               </>
             )}
             {cadastro ? (
-              <FormularioCadastro destino={destino} tipoInicial={tipoInicial} />
+              <FormularioCadastro
+                destino={destino}
+                tipoInicial={tipoInicial}
+                tipoFixo={(veioDoElenco && tipoInicial === "jogador") || (veioInscrever && tipoInicial === "diretor")}
+              />
             ) : (
               <FormularioLogin destino={destino} linkRecuperar={linkRecuperar} />
             )}

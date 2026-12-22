@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 import { SITE as BASE } from "@/lib/contato";
-import { MODALIDADES } from "@/lib/modalidades";
+import { MODALIDADES_ABERTAS } from "@/lib/modalidades";
 import { SETORES } from "@/lib/setores";
 
 export default function sitemap(): MetadataRoute.Sitemap {
@@ -10,7 +10,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${BASE}/privacidade`, changeFrequency: "monthly", priority: 0.3 },
   ];
   for (const setor of SETORES) {
-    for (const modalidade of MODALIDADES) {
+    for (const modalidade of MODALIDADES_ABERTAS) {
       paginas.push({
         url:
           modalidade.slug === "campo"

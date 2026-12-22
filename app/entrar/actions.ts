@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { EstadoForm } from "@/components/Formulario";
 import { inicioDaConta, tipoDaConta } from "@/lib/conta";
-import { destinoSeguro } from "@/lib/destino";
+import { destinoSeguro, falhaDoGoogle } from "@/lib/destino";
 import { criarClienteServidor } from "@/lib/supabase/server";
 
 export async function entrar(_: EstadoForm, dados: FormData): Promise<EstadoForm> {
@@ -101,7 +101,7 @@ export async function entrarComGoogle(dados: FormData) {
     provider: "google",
     options: { redirectTo: `${origem}/auth/callback?voltar=${encodeURIComponent(voltar)}` },
   });
-  if (error || !data.url) redirect("/entrar?erro=google");
+  if (error || !data.url) redirect(falhaDoGoogle(voltar));
   redirect(data.url);
 }
 

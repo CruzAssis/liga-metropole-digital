@@ -5,7 +5,7 @@ import { BotaoWhatsapp } from "@/components/BotaoWhatsapp";
 import { BotaoEnviar, Formulario } from "@/components/Formulario";
 import { dataJogo, inicioDaConta, minhaConta } from "@/lib/conta";
 import { falarComALiga, linkWhatsapp, SITE } from "@/lib/contato";
-import { infoDaModalidade, MODALIDADES, modalidadeDe } from "@/lib/modalidades";
+import { infoDaModalidade, MODALIDADES_ABERTAS, modalidadeDe } from "@/lib/modalidades";
 import { ABERTURA_2027, NOME_DO_TIPO, statusDoJogo, tipoDoRegistro } from "@/lib/regras";
 import { nomeDoSetor, setorPorSlug } from "@/lib/setores";
 import { usuarioAtual } from "@/lib/supabase/server";
@@ -145,12 +145,12 @@ export default async function Painel() {
         <section className="cartao flex flex-col items-start gap-4 border-l-4 border-l-azul">
           <p className="selo border-verde/60 text-verde">
             <span aria-hidden="true" className="mr-1.5 size-2 rounded-full bg-verde" />
-            Inscrições abertas no Setor Norte
+            Inscrições abertas na Zona Norte
           </p>
           <h1 className="text-4xl font-bold">Inscreva seu time</h1>
           <p className="max-w-prose text-suave">
-            Você ainda não dirige nenhum time na Liga. A inscrição leva 1 minuto: inscrições abertas no Setor Norte, sem
-            limite de inscritos, e quem entra até 28/02/2027 é Time Fundador, sem pagar inscrição.
+            Você ainda não dirige nenhum time na Liga. A inscrição leva 1 minuto e é para time de campo da Zona Norte.
+            Quem entra até 28/02/2027 é Time Fundador e não paga inscrição.
           </p>
           <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
             <Link href="/app/inscrever" className={`botao w-full sm:w-auto ${FOCO}`}>
@@ -168,7 +168,7 @@ export default async function Painel() {
           <ol className="grid gap-3 sm:grid-cols-3">
             <li className="cartao">
               <p className="font-display text-3xl font-bold text-azul-claro">1 · Inscreve</p>
-              <p className="mt-1 text-sm text-suave">Campo, Fut 7 ou Salão. Não há limite de times inscritos.</p>
+              <p className="mt-1 text-sm text-suave">Futebol de campo, Setor Norte. Não há limite de times.</p>
             </li>
             <li className="cartao">
               <p className="font-display text-3xl font-bold text-azul-claro">2 · Vira fundador</p>
@@ -203,7 +203,10 @@ export default async function Painel() {
   const disputas = meusJogos.filter((j) => j.status === "disputed");
   const encerrados = meusJogos.filter((j) => ["confirmed", "closed", "wo_host", "wo_visitor"].includes(j.status));
 
-  const podeInscreverOutro = meusTimes.filter((t) => t.status !== "rejected").length < MODALIDADES.length;
+  // Um time por diretor em cada modalidade: só oferece outra inscrição se houver modalidade aberta sem time dele.
+  const podeInscreverOutro =
+    MODALIDADES_ABERTAS.length > 1 &&
+    MODALIDADES_ABERTAS.some((m) => !meusTimes.some((t) => t.status !== "rejected" && t.modalidade === m.slug));
   const temAprovado = meusTimes.some((t) => t.status === "approved");
   const soRecusados = meusTimes.every((t) => t.status === "rejected");
 
@@ -404,7 +407,7 @@ export default async function Painel() {
           >
             <span>
               <span className="block font-semibold">Inscrever um time em outra modalidade</span>
-              <span className="mt-0.5 block text-sm text-suave">Campo, Fut 7 e Salão têm rankings próprios.</span>
+              <span className="mt-0.5 block text-sm text-suave">Cada modalidade tem rankings próprios.</span>
             </span>
             <span aria-hidden="true" className="shrink-0 text-xl text-suave">
               →

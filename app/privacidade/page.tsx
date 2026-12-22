@@ -10,6 +10,11 @@ const SECOES = [
       "Dados da conta (nome, e-mail e, de quem dirige time, o WhatsApp), dados do time (nome, setor, bairro, modalidade e tipo), apelido e posição de quem entra no elenco, presença nos jogos, placares, avaliações, votos de craque do jogo e, no check-in, a foto do jogo e a localização do celular de quem fez. Não pedimos dados de pagamento neste aplicativo.",
   },
   {
+    titulo: "Quem entra com o Google",
+    texto:
+      "Se você cria a conta com o Google, a Liga recebe dele o seu nome, o seu e-mail e a sua foto de perfil, e usa isso só para criar e identificar a sua conta. A Liga não vê a sua senha do Google nem tem acesso ao seu Gmail, contatos ou arquivos.",
+  },
+  {
     titulo: "Para que usamos",
     texto:
       "Para operar a Liga: montar rankings, marcar e confirmar jogos, avisar sobre partidas e resultados e mostrar as páginas públicas de ranking com nome do time, setor e números esportivos. O apelido ou o nome de quem está no elenco aparece na votação de craque do jogo. E-mail e WhatsApp não aparecem em página pública.",

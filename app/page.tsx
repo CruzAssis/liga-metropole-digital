@@ -1,17 +1,21 @@
 import Image from "next/image";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { BotaoWhatsapp } from "@/components/BotaoWhatsapp";
 import { falarComALiga, LISTA_DE_INTERESSE } from "@/lib/contato";
-import { MODALIDADES, modalidadeDe, modalidadeInvalida } from "@/lib/modalidades";
-import { FIM_PROMOCAO_FUNDADORES, MENSALIDADE_2027 } from "@/lib/regras";
+import { FIM_PROMOCAO_FUNDADORES, MENSALIDADE_2027, PRIMEIRA_MENSALIDADE } from "@/lib/regras";
 import { SETORES } from "@/lib/setores";
+
+const ABERTOS = SETORES.filter((s) => s.inscricoesAbertas);
+const FECHADOS = SETORES.filter((s) => !s.inscricoesAbertas).map((s) => s.nome);
+/** ["Sul", "Leste", "Oeste"] vira "Sul, Leste e Oeste". */
+const emLista = (nomes: string[]) =>
+  nomes.length < 2 ? nomes.join("") : `${nomes.slice(0, -1).join(", ")} e ${nomes[nomes.length - 1]}`;
 
 const PASSOS = [
   {
     titulo: "Inscreva o time",
     texto:
-      "As inscrições estão abertas no Setor Norte. Escolha a modalidade e diga com que frequência vocês têm o campo ou a quadra. Isso define se o time é mandante, misto ou visitante.",
+      "As inscrições estão abertas para time de campo da Zona Norte. Diga com que frequência vocês têm o campo: isso define se o time é mandante, misto ou visitante.",
   },
   {
     titulo: "Marque os jogos",
@@ -28,18 +32,18 @@ const TIPOS = [
   {
     nome: "Mandante",
     selo: "Ranking de mandantes",
-    texto: "Tem o campo ou a quadra toda semana e recebe os jogos em casa.",
+    texto: "Tem campo toda semana e recebe os jogos em casa.",
   },
   {
     nome: "Misto",
     selo: "Ranking de mandantes",
     texto:
-      "Divide o campo ou a quadra com outro time e joga em casa semana sim, semana não. Pode entrar sozinho ou mesclar os dois times — nos dois casos, joga como mandante.",
+      "Divide o campo com outro time e joga em casa semana sim, semana não. Pode entrar sozinho ou juntar os dois times num só; nos dois casos, joga como mandante.",
   },
   {
     nome: "Visitante",
     selo: "Ranking de visitantes",
-    texto: "Não tem campo nem quadra e joga sempre fora. Tem o próprio ranking, separado do dos mandantes.",
+    texto: "Não tem campo e joga sempre fora. Tem o próprio ranking, separado do dos mandantes.",
   },
 ];
 
@@ -51,18 +55,18 @@ const CALENDARIO = [
     quando: "Novembro",
     oque: "2ª fase: mata-mata em cada ranking — os 8 primeiros (12 a 47 times) ou os 16 melhores (48 ou mais)",
   },
-  { quando: "Dezembro", oque: "Final do setor (mandante x visitante) e Copa Metrópole SP entre os campeões" },
+  { quando: "Dezembro", oque: "Final do setor: campeão dos mandantes x campeão dos visitantes" },
 ];
 
-const DUVIDAS = [
+const DUVIDAS: { pergunta: string; resposta: string; link?: { href: string; texto: string } }[] = [
   {
     pergunta: "Quanto custa?",
-    resposta: `R$ ${MENSALIDADE_2027} por mês por time em 2027. Quem se inscreve até 28/02/2027 não paga inscrição. A mensalidade é do time, não de cada jogador.`,
+    resposta: `R$ ${MENSALIDADE_2027} por mês por time em 2027, o primeiro ano da Liga. A cobrança começa em ${PRIMEIRA_MENSALIDADE}, e quem se inscreve até 28/02/2027 não paga inscrição. A mensalidade é do time, não de cada jogador.`,
   },
   {
     pergunta: "Quem cuida do campo e da arbitragem?",
     resposta:
-      "O time da casa recebe no campo ou na quadra dele. Na 1ª fase, a arbitragem é combinada entre os dois times. A Liga cuida do ranking, dos placares e das disputas.",
+      "O time da casa recebe no campo dele. Na 1ª fase, a arbitragem é combinada entre os dois times. A Liga cuida do ranking, dos placares e das disputas.",
   },
   {
     pergunta: "E se o outro time não aparecer?",
@@ -73,17 +77,18 @@ const DUVIDAS = [
     resposta: "Pode. A Liga não pede exclusividade.",
   },
   {
+    pergunta: "Meu time é de fut 7, de salão ou de outra região. Pode entrar?",
+    resposta:
+      "Por enquanto, não. A Liga começa pelo futebol de campo, na Zona Norte. Entre na lista de interesse e a gente avisa quando abrir para o seu time.",
+    link: { href: LISTA_DE_INTERESSE, texto: "Entrar na lista de interesse" },
+  },
+  {
     pergunta: "Precisa baixar aplicativo?",
     resposta: "Não. Abre no navegador do celular, e dá para colocar o atalho na tela inicial.",
   },
 ];
 
-type Props = { searchParams: Promise<{ modalidade?: string | string[] }> };
-
-export default async function Inicio({ searchParams }: Props) {
-  const parametroModalidade = (await searchParams).modalidade;
-  if (modalidadeInvalida(parametroModalidade)) redirect("/");
-  const modalidade = modalidadeDe(parametroModalidade);
+export default function Inicio() {
   const prazo = new Date(`${FIM_PROMOCAO_FUNDADORES}T23:59:59-03:00`).toLocaleDateString("pt-BR", {
     timeZone: "America/Sao_Paulo",
   });
@@ -119,17 +124,16 @@ export default async function Inicio({ searchParams }: Props) {
           <p className="flex flex-wrap items-center gap-2">
             <span className="selo selo-verde">
               <span className="selo-ponto" aria-hidden="true" />
-              Inscrições abertas · Setor Norte
+              Inscrições abertas · Zona Norte
             </span>
-            <span className="selo text-suave">Campo · Fut 7 · Salão</span>
+            <span className="selo text-suave">Futebol de campo</span>
           </p>
           <h1 className="text-5xl font-bold sm:text-7xl">
             Seu jogo valendo <span className="text-azul-claro">ponto</span> o ano todo.
           </h1>
           <p className="max-w-xl text-lg text-suave">
-            A várzea de São Paulo oficializada: todo jogo entre times da Liga conta no ranking do seu setor — inclusive
-            contra times de outros setores. Mandantes e visitantes têm rankings próprios, com mata-mata e final no fim
-            do ano.
+            A liga dos times de campo da Zona Norte. Todo jogo entre times inscritos conta no ranking: um para quem tem
+            campo, outro para quem joga fora. No fim do ano, tem mata-mata e final.
           </p>
           <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
             <Link href="/app/inscrever" className="botao botao-grande">
@@ -179,111 +183,57 @@ export default async function Inicio({ searchParams }: Props) {
 
       {/* ---------------- Setores e rankings ---------------- */}
       <section id="setores" className="secao">
-        <p className="olho">Cinco setores, dez rankings por modalidade</p>
+        <p className="olho">Começa pela Zona Norte</p>
         <h2 className="titulo-secao mt-2">Setores e rankings</h2>
         <p className="subtitulo-secao">
-          Cada setor tem um ranking de mandantes e um de visitantes em cada modalidade. As inscrições estão abertas
-          agora só para o <strong className="text-texto">Setor Norte</strong>; Sul, Leste, Oeste e Guarulhos entram em
-          breve — deixe seu nome na lista de interesse.
+          Cada setor tem um ranking de mandantes e um de visitantes. As inscrições estão abertas agora só para time de
+          campo do <strong className="text-texto">Setor Norte</strong>.
         </p>
 
-        <div className="mt-6 flex flex-wrap items-center gap-2" role="group" aria-label="Modalidade dos rankings">
-          <span className="text-sm font-medium text-suave">Modalidade:</span>
-          {MODALIDADES.map((m) => {
-            const ativa = m.slug === modalidade;
-            return (
-              <Link
-                key={m.slug}
-                href={`/?modalidade=${m.slug}#setores`}
-                aria-current={ativa ? "true" : undefined}
-                className={
-                  ativa
-                    ? "inline-flex min-h-11 items-center rounded-full bg-azul px-4 py-2 font-semibold text-white"
-                    : "inline-flex min-h-11 items-center rounded-full border border-linha bg-painel-2 px-4 py-2 font-semibold text-suave transition hover:border-azul-claro hover:text-texto"
-                }
-              >
-                {m.nome}
-              </Link>
-            );
-          })}
-        </div>
-
-        <ul className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          {SETORES.map((s) => (
-            <li
-              key={s.slug}
-              className={`cartao flex flex-col gap-3 ${s.inscricoesAbertas ? "cartao-destaque lg:col-span-1" : ""}`}
-            >
+        <ul className="mt-6 grid gap-3 sm:grid-cols-2">
+          {ABERTOS.map((s) => (
+            <li key={s.slug} className="cartao cartao-destaque flex flex-col gap-3">
               <div className="flex items-start justify-between gap-2">
                 <h3 className="text-2xl font-bold">{s.nome}</h3>
-                {s.inscricoesAbertas ? (
-                  <span className="selo selo-verde">
-                    <span className="selo-ponto" aria-hidden="true" />
-                    Aberto
-                  </span>
-                ) : (
-                  <span className="selo text-suave">Em breve</span>
-                )}
+                <span className="selo selo-verde">
+                  <span className="selo-ponto" aria-hidden="true" />
+                  Aberto
+                </span>
               </div>
               <p className="text-sm text-suave">
-                {s.inscricoesAbertas
-                  ? "Inscrições abertas, sem limite de times. Entre como fundador até 28/02/2027."
-                  : "Ainda não abriu. Entre na lista de interesse e a gente avisa."}
+                Inscrições abertas, sem limite de times. Entre como fundador até 28/02/2027.
               </p>
               <div className="mt-auto flex flex-col gap-1">
-                {s.inscricoesAbertas ? (
-                  <Link href="/app/inscrever" className="botao w-full px-4">
-                    Inscrever meu time
-                  </Link>
-                ) : (
-                  <a
-                    href={LISTA_DE_INTERESSE}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="botao-secundario w-full px-4"
-                  >
-                    Lista de interesse
-                  </a>
-                )}
-                <Link
-                  href={modalidade === "campo" ? `/setores/${s.slug}` : `/setores/${s.slug}?modalidade=${modalidade}`}
-                  className="botao-fantasma w-full px-4"
-                >
-                  Ver ranking de {MODALIDADES.find((m) => m.slug === modalidade)?.nome.toLowerCase()} →
+                <Link href="/app/inscrever" className="botao w-full px-4">
+                  Inscrever meu time
+                </Link>
+                <Link href={`/setores/${s.slug}`} className="botao-fantasma w-full px-4">
+                  Ver ranking →
                 </Link>
               </div>
             </li>
           ))}
-        </ul>
-      </section>
-
-      {/* ---------------- Modalidades ---------------- */}
-      <section id="modalidades" className="secao">
-        <p className="olho">Mesma regra, mesmo calendário</p>
-        <h2 className="titulo-secao mt-2">Três modalidades</h2>
-        <p className="subtitulo-secao">
-          Um time só enfrenta times da mesma modalidade, e cada modalidade tem seus rankings de mandantes e visitantes
-          em cada setor.
-        </p>
-        <ul className="mt-6 grid gap-3 md:grid-cols-3">
-          {MODALIDADES.map((m) => (
-            <li key={m.slug} className="cartao flex flex-col gap-2">
-              <div className="flex items-baseline justify-between gap-2">
-                <h3 className="text-3xl font-bold">{m.nome}</h3>
-                <span className="selo selo-azul">{m.detalhe}</span>
+          {FECHADOS.length > 0 && (
+            <li className="cartao flex flex-col gap-3">
+              <div className="flex items-start justify-between gap-2">
+                <h3 className="text-2xl font-bold">{emLista(FECHADOS)}</h3>
+                <span className="selo shrink-0 text-suave">Em breve</span>
               </div>
-              <p className="text-suave">
-                Mandante é quem tem {m.lugar === "campo" ? "o campo" : "horário fixo na quadra"} toda semana. Jogos{" "}
-                {m.quando}.
+              <p className="text-sm text-suave">
+                Ainda não abriram. Entre na lista de interesse e a gente avisa quando abrir o seu.
               </p>
-              <Link
-                href={`/?modalidade=${m.slug}#setores`}
-                className="mt-auto inline-flex min-h-11 items-center font-semibold text-azul-claro hover:text-texto hover:underline"
-              >
-                Ver rankings de {m.nome.toLowerCase()} →
-              </Link>
+              <div className="mt-auto">
+                <a
+                  href={LISTA_DE_INTERESSE}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="botao-secundario w-full px-4"
+                >
+                  Entrar na lista de interesse
+                </a>
+              </div>
             </li>
-          ))}
+          )}
         </ul>
       </section>
 
@@ -305,8 +255,8 @@ export default async function Inicio({ searchParams }: Props) {
 
         <h3 className="mt-10 text-2xl font-bold">Três tipos de time</h3>
         <p className="subtitulo-secao">
-          O que define o tipo é a frequência com que vocês têm o campo ou a quadra. Mandante e misto jogam no ranking de
-          mandantes; visitante tem ranking próprio.
+          O que define o tipo é a frequência com que vocês têm o campo. Mandante e misto jogam no ranking de mandantes;
+          visitante tem ranking próprio.
         </p>
         <ul className="mt-5 grid gap-3 md:grid-cols-3">
           {TIPOS.map((t) => (
@@ -353,7 +303,17 @@ export default async function Inicio({ searchParams }: Props) {
                   +
                 </span>
               </summary>
-              <p className="max-w-3xl pb-5 text-suave">{d.resposta}</p>
+              <p className={`max-w-3xl text-suave ${d.link ? "" : "pb-5"}`}>{d.resposta}</p>
+              {d.link && (
+                <a
+                  href={d.link.href}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mb-3 inline-flex min-h-11 items-center font-semibold text-azul-claro hover:text-texto hover:underline"
+                >
+                  {d.link.texto} ↗
+                </a>
+              )}
             </details>
           ))}
         </div>
@@ -377,13 +337,12 @@ export default async function Inicio({ searchParams }: Props) {
           <p className="text-sm font-semibold tracking-widest text-white/80 uppercase">Times Fundadores</p>
           <h2 className="max-w-xl text-4xl font-bold sm:text-5xl">Entre até {prazo} e não pague inscrição.</h2>
           <p className="max-w-2xl text-lg text-white/90">
-            Quem entra no prazo é Time Fundador: paga só a mensalidade de R$ {MENSALIDADE_2027}/mês, ganha selo
-            permanente e, se tiver campo ou quadra, a placa oficial da Liga. Sem limite de inscritos — as inscrições
-            estão abertas para o Setor Norte.
+            Quem entra no prazo é Time Fundador: paga só a mensalidade, R$ {MENSALIDADE_2027} por mês em 2027, e fica
+            com o selo permanente. Sem limite de inscritos, para time de campo da Zona Norte.
           </p>
           <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
             <Link href="/app/inscrever" className="botao-claro botao-grande">
-              Inscrever meu time no Norte
+              Inscrever meu time
             </Link>
             <a
               href={LISTA_DE_INTERESSE}
@@ -395,7 +354,7 @@ export default async function Inicio({ searchParams }: Props) {
             </a>
           </div>
           <p className="text-sm text-white/80">
-            Abertura da temporada em 07/03/2027 · campo, fut 7 e salão · rankings separados de mandantes e visitantes.
+            Abertura da temporada em 07/03/2027 · futebol de campo · rankings separados de mandantes e visitantes.
           </p>
         </div>
       </section>
