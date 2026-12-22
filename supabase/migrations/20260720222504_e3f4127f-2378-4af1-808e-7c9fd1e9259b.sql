@@ -1,3 +1,7 @@
+-- O agendador precisa existir antes do primeiro uso. Em producao ele ja estava ligado; sem esta
+-- linha, um banco montado do zero (o do CI, por exemplo) parava aqui.
+CREATE EXTENSION IF NOT EXISTS pg_cron;
+
 SELECT cron.schedule(
   'close-voting-hourly',
   '5 * * * *',
