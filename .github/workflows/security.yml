@@ -1,70 +1,52 @@
-name: Security — RLS & PII
+# Sobe um Supabase local com todas as migrations e confere, direto no banco, quem alcança o quê
+# e se as regras da Liga valem. Os testes criam dados e desfazem tudo no fim.
+name: Segurança e regras do banco
 
 on:
   push:
-    branches: [main]
+    branches: [main, v2]
     paths:
-      - "supabase/migrations/**"
-      - "tests/**"
-      - "supabase/tests/**"
+      - "supabase/**"
       - "scripts/security-assert.sql"
       - ".github/workflows/security.yml"
   pull_request:
     paths:
-      - "supabase/migrations/**"
-      - "tests/**"
-      - "supabase/tests/**"
+      - "supabase/**"
       - "scripts/security-assert.sql"
       - ".github/workflows/security.yml"
   workflow_dispatch:
 
 jobs:
-  rls-pii:
-    name: RLS & PII checks
+  banco:
+    name: Migrations, permissões e regras
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
     steps:
       - uses: actions/checkout@v4
 
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: latest
-
       - uses: supabase/setup-cli@v1
         with:
           version: latest
 
-      - name: Start local Supabase (applies migrations)
+      - name: Sobe o Supabase local (aplica as migrations)
         run: supabase start --workdir . --ignore-health-check
 
-      - name: Read local Supabase credentials
-        id: creds
-        run: |
-          status_json=$(supabase status -o json)
-          echo "$status_json" | jq -e . >/dev/null
-          {
-            echo "SUPABASE_URL=$(echo "$status_json" | jq -r '.API_URL')"
-            echo "SUPABASE_PUBLISHABLE_KEY=$(echo "$status_json" | jq -r '.ANON_KEY')"
-            echo "SUPABASE_SERVICE_ROLE_KEY=$(echo "$status_json" | jq -r '.SERVICE_ROLE_KEY')"
-            echo "SUPABASE_DB_URL=$(echo "$status_json" | jq -r '.DB_URL')"
-          } >> "$GITHUB_ENV"
+      - name: Endereço do banco local
+        run: echo "SUPABASE_DB_URL=$(supabase status -o json | jq -r '.DB_URL')" >> "$GITHUB_ENV"
 
-      - name: Supabase database linter
+      - name: Linter do banco
         run: supabase db lint --level warning
 
-      - name: RLS / PII SQL assertions
+      - name: Portas fechadas
         run: psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -f scripts/security-assert.sql
 
-      - name: Install test dependencies
-        run: bun install
-
-      - name: RLS regression tests
-        run: bun test tests/rls-privacy.test.ts tests/profiles-rls.test.ts tests/teams-rls.test.ts
-
-      - name: Regras v2 no banco (inscrição, convite, check-in, placar, ranking)
+      - name: Regras da temporada (inscrição, convite, check-in, placar, ranking)
         run: psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/v2_regras.sql
 
-      - name: Stop Supabase
+      - name: Organização, cancelamento, W.O. e permissões
+        run: psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/lancamento.sql
+
+      - name: Desliga o Supabase local
         if: always()
         run: supabase stop --no-backup || true

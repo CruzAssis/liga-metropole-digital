@@ -1,128 +1,80 @@
--- Security assertions for CI. Fails the build (RAISE EXCEPTION) if any
--- known RLS / PII regression is present. Extend as new invariants land.
+-- Travas de segurança do banco. Falha (RAISE EXCEPTION) se alguma porta antiga voltar a abrir.
 --
--- Run with:  psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -f scripts/security-assert.sql
-
-\set ON_ERROR_STOP on
-\timing off
+-- Só lê o catálogo, não muda nada: pode rodar em produção.
+-- Uso: psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -f scripts/security-assert.sql
 
 ------------------------------------------------------------------------
--- 1. Every table in `public` MUST have RLS enabled.
+-- 1. Toda tabela em `public` tem RLS ligado.
 ------------------------------------------------------------------------
 DO $$
 DECLARE
   bad text;
 BEGIN
-  SELECT string_agg(format('%I.%I', schemaname, tablename), ', ')
+  SELECT string_agg(c.relname, ', ')
     INTO bad
-    FROM pg_tables t
-    JOIN pg_class c ON c.oid = format('%I.%I', t.schemaname, t.tablename)::regclass
-   WHERE t.schemaname = 'public'
-     AND c.relrowsecurity = false;
+    FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+   WHERE n.nspname = 'public' AND c.relkind = 'r' AND NOT c.relrowsecurity;
   IF bad IS NOT NULL THEN
-    RAISE EXCEPTION 'Tables without RLS enabled: %', bad;
+    RAISE EXCEPTION 'Tabelas sem RLS: %', bad;
   END IF;
 END $$;
 
 ------------------------------------------------------------------------
--- 2. Every public table MUST have at least one policy (RLS on + no
---    policies = deny-all, usually accidental).
+-- 2. A chave pública não alcança tabela nenhuma, nem por coluna. O app usa só as funções v2_*.
+--    Precisa abrir uma tabela de propósito? Acrescente-a na lista, com o motivo.
+------------------------------------------------------------------------
+DO $$
+DECLARE
+  liberadas text[] := ARRAY[]::text[];
+  bad text;
+BEGIN
+  SELECT string_agg(DISTINCT format('%s (%s, %s)', table_name, grantee, privilege_type), '; ')
+    INTO bad
+    FROM information_schema.column_privileges
+   WHERE table_schema = 'public'
+     AND grantee IN ('anon', 'authenticated', 'PUBLIC')
+     AND NOT (table_name = ANY (liberadas));
+  IF bad IS NOT NULL THEN
+    RAISE EXCEPTION 'Tabelas acessíveis direto pela chave pública: %', bad;
+  END IF;
+END $$;
+
+------------------------------------------------------------------------
+-- 3. Sem login, só as funções públicas de propósito podem ser chamadas entre as SECURITY DEFINER.
+------------------------------------------------------------------------
+DO $$
+DECLARE
+  publicas text[] := ARRAY['v2_ranking', 'v2_times_do_setor', 'v2_jogos_do_time', 'v2_craque_opcoes'];
+  bad text;
+BEGIN
+  SELECT string_agg(p.oid::regprocedure::text, ', ')
+    INTO bad
+    FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+   WHERE n.nspname = 'public'
+     AND p.prosecdef
+     AND has_function_privilege('anon', p.oid, 'EXECUTE')
+     AND NOT (p.proname = ANY (publicas));
+  IF bad IS NOT NULL THEN
+    RAISE EXCEPTION 'Funções SECURITY DEFINER abertas sem login: %', bad;
+  END IF;
+END $$;
+
+------------------------------------------------------------------------
+-- 4. Toda função do painel da organização confere se quem chama é admin.
 ------------------------------------------------------------------------
 DO $$
 DECLARE
   bad text;
 BEGIN
-  SELECT string_agg(format('%I.%I', t.schemaname, t.tablename), ', ')
+  SELECT string_agg(p.oid::regprocedure::text, ', ')
     INTO bad
-    FROM pg_tables t
-    LEFT JOIN pg_policies p
-           ON p.schemaname = t.schemaname AND p.tablename = t.tablename
-   WHERE t.schemaname = 'public'
-   GROUP BY t.schemaname, t.tablename
-  HAVING count(p.policyname) = 0;
+    FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+   WHERE n.nspname = 'public'
+     AND p.proname LIKE 'v2\_admin\_%'
+     AND p.prosrc NOT LIKE '%v2_sou_admin()%';
   IF bad IS NOT NULL THEN
-    RAISE EXCEPTION 'Public tables with no RLS policies: %', bad;
+    RAISE EXCEPTION 'Funções de admin sem conferência: %', bad;
   END IF;
 END $$;
 
-------------------------------------------------------------------------
--- 3. Sensitive tables MUST NOT have wide-open USING(true) policies.
-------------------------------------------------------------------------
-DO $$
-DECLARE
-  bad text;
-BEGIN
-  SELECT string_agg(
-           format('%s.%s (%s)', schemaname, tablename, policyname), ', '
-         )
-    INTO bad
-    FROM pg_policies
-   WHERE schemaname = 'public'
-     AND tablename IN ('athletes', 'profiles', 'user_roles', 'system_settings')
-     AND (qual = 'true' OR qual ILIKE 'true');
-  IF bad IS NOT NULL THEN
-    RAISE EXCEPTION 'Wide-open USING(true) policies on sensitive tables: %', bad;
-  END IF;
-END $$;
-
-------------------------------------------------------------------------
--- 4. anon MUST NOT have SELECT on sensitive PII columns.
-------------------------------------------------------------------------
-DO $$
-DECLARE
-  rec record;
-  bad text := '';
-BEGIN
-  FOR rec IN
-    SELECT table_schema, table_name, column_name
-      FROM information_schema.column_privileges
-     WHERE grantee = 'anon'
-       AND privilege_type = 'SELECT'
-       AND table_schema = 'public'
-       AND (
-             (table_name = 'athletes'  AND column_name IN ('cpf_hash','cpf_last4','whatsapp','instagram_handle'))
-          OR (table_name = 'profiles'  AND column_name IN ('phone','whatsapp','date_of_birth'))
-          OR (table_name = 'teams'     AND column_name = 'invite_code')
-          OR (table_name = 'user_roles')
-       )
-  LOOP
-    bad := bad || format('%s.%s.%s, ', rec.table_schema, rec.table_name, rec.column_name);
-  END LOOP;
-  IF bad <> '' THEN
-    RAISE EXCEPTION 'anon has SELECT on sensitive columns: %', rtrim(bad, ', ');
-  END IF;
-END $$;
-
-------------------------------------------------------------------------
--- 5. anon / PUBLIC MUST NOT be able to EXECUTE internal SECURITY DEFINER
---    helpers. Whitelist truly public functions here.
-------------------------------------------------------------------------
-DO $$
-DECLARE
-  whitelist text[] := ARRAY[
-    'get_public_league_config',
-    'get_public_registration_flags'
-  ];
-  bad text := '';
-  rec record;
-BEGIN
-  FOR rec IN
-    SELECT n.nspname AS schema, p.proname AS name, r.rolname AS grantee
-      FROM pg_proc p
-      JOIN pg_namespace n ON n.oid = p.pronamespace
-      JOIN aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) a ON true
-      JOIN pg_roles r ON r.oid = a.grantee
-     WHERE n.nspname = 'public'
-       AND p.prosecdef = true
-       AND a.privilege_type = 'EXECUTE'
-       AND r.rolname IN ('anon','public','PUBLIC')
-       AND NOT (p.proname = ANY(whitelist))
-  LOOP
-    bad := bad || format('%s.%s (grantee=%s), ', rec.schema, rec.name, rec.grantee);
-  END LOOP;
-  IF bad <> '' THEN
-    RAISE EXCEPTION 'SECURITY DEFINER functions executable by anon/PUBLIC: %', rtrim(bad, ', ');
-  END IF;
-END $$;
-
-\echo 'security-assert.sql: OK'
+SELECT 'security-assert.sql: OK' AS resultado;
