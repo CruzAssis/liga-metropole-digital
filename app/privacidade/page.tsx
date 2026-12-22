@@ -7,12 +7,17 @@ const SECOES = [
   {
     titulo: "Dados que coletamos",
     texto:
-      "Dados da conta (nome e e-mail), dados do time (nome, setor, bairro, modalidade e tipo), apelido e posição de quem entra no elenco, presença nos jogos, placares, avaliações, votos de craque do jogo e, no check-in, a foto do jogo e a localização do celular de quem fez. Não pedimos dados de pagamento neste aplicativo.",
+      "Dados da conta (nome, e-mail e, de quem dirige time, o WhatsApp), dados do time (nome, setor, bairro, modalidade e tipo), apelido e posição de quem entra no elenco, presença nos jogos, placares, avaliações, votos de craque do jogo e, no check-in, a foto do jogo e a localização do celular de quem fez. Não pedimos dados de pagamento neste aplicativo.",
   },
   {
     titulo: "Para que usamos",
     texto:
-      "Para operar a Liga: montar rankings, marcar e confirmar jogos, avisar sobre partidas e resultados e mostrar as páginas públicas de ranking com nome do time, setor e números esportivos. O apelido ou o nome de quem está no elenco aparece na votação de craque do jogo. E-mail não aparece em página pública.",
+      "Para operar a Liga: montar rankings, marcar e confirmar jogos, avisar sobre partidas e resultados e mostrar as páginas públicas de ranking com nome do time, setor e números esportivos. O apelido ou o nome de quem está no elenco aparece na votação de craque do jogo. E-mail e WhatsApp não aparecem em página pública.",
+  },
+  {
+    titulo: "Quem vê o WhatsApp do diretor",
+    texto:
+      "A Liga, para falar com o time, e o diretor de um time com convite ou jogo marcado com o dele, para os dois combinarem o jogo. Mais ninguém.",
   },
   {
     titulo: "Fotos do jogo",

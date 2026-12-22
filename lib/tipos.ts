@@ -10,6 +10,8 @@ export interface MeuTime {
   modalidade: "campo" | "fut7" | "salao";
   status: "pending" | "approved" | "rejected" | "waitlist";
   fundador: boolean;
+  /** O que a Liga escreveu ao recusar a inscrição. */
+  motivo: string | null;
 }
 
 export interface JogadorDoElenco {
@@ -36,6 +38,64 @@ export interface MeuJogo {
   checkin_em: string | null;
   proposto_por_mim: boolean;
   sou_casa: boolean;
+  /** Falso fora da 1ª fase: o jogo é amistoso e não entra no ranking. */
+  vale_ponto: boolean;
+  /** Quem pediu para cancelar o jogo marcado. */
+  cancelamento: "meu" | "deles" | null;
+  foto: string | null;
+  motivo_disputa: string | null;
+}
+
+/** Diretor do outro time; só vem para quem tem convite ou jogo com ele. */
+export interface ContatoAdversario {
+  time_nome: string;
+  diretor: string | null;
+  whatsapp: string | null;
+}
+
+/** Linha de v2_admin_times (painel da organização). */
+export interface TimeDaLiga {
+  team_id: string;
+  nome: string;
+  modalidade: string;
+  zona: string | null;
+  bairro: string | null;
+  registration_type: "host" | "mixed" | "visitor";
+  ranking_tipo: "mandantes" | "visitantes";
+  status: "pending" | "approved" | "rejected" | "waitlist";
+  motivo: string | null;
+  fundador: boolean;
+  inscrito_em: string;
+  aprovado_em: string | null;
+  diretor: string | null;
+  email: string | null;
+  whatsapp: string | null;
+  jogadores: number;
+  jogos: number;
+  wo: number;
+}
+
+/** Linha de v2_admin_jogos (painel da organização). */
+export interface JogoDaLiga {
+  match_id: string;
+  status: string;
+  quando: string | null;
+  local: string | null;
+  modalidade: string;
+  vale_ponto: boolean;
+  casa_nome: string;
+  casa_whatsapp: string | null;
+  fora_nome: string;
+  fora_whatsapp: string | null;
+  gols_casa: number | null;
+  gols_fora: number | null;
+  checkin_em: string | null;
+  foto: string | null;
+  lat: number | null;
+  lng: number | null;
+  placar_em: string | null;
+  contestado_em: string | null;
+  motivo: string | null;
 }
 
 export interface LinhaRankingBanco {

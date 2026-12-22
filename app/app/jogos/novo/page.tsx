@@ -47,7 +47,8 @@ export default async function MarcarJogo({ searchParams }: Props) {
         <h1 className="text-3xl font-bold">Marcar jogo</h1>
         <p className="mt-2 text-suave">
           {meu.nome} · {modalidade.nome}. Todo jogo entre times da Liga na mesma modalidade vale ponto, inclusive contra
-          times de outros setores. O outro diretor recebe o convite e aceita com um toque.
+          times de outros setores. Você cria o convite aqui, manda no WhatsApp do outro diretor e ele aceita com um
+          toque.
         </p>
       </div>
 
@@ -124,6 +125,10 @@ export default async function MarcarJogo({ searchParams }: Props) {
         <label className="rotulo">
           Dia e horário
           <input name="quando" type="datetime-local" className="campo" min={hoje} required />
+          <span className="ajuda block">
+            O ranking conta os jogos de 07/03 a 31/10/2027. Fora desse período, o jogo é amistoso: fica registrado, mas
+            não vale ponto.
+          </span>
         </label>
         <label className="rotulo">
           {modalidade.lugar === "campo" ? "Campo" : "Quadra"} / endereço
@@ -136,7 +141,7 @@ export default async function MarcarJogo({ searchParams }: Props) {
             <option value="desafio">Desafio a um time da Liga</option>
           </select>
         </label>
-        <BotaoEnviar>Enviar convite</BotaoEnviar>
+        <BotaoEnviar>Criar convite</BotaoEnviar>
       </Formulario>
     </div>
   );

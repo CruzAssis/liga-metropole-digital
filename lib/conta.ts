@@ -31,8 +31,14 @@ export function inicioDaConta(tipo: TipoConta | null): string {
 
 export async function minhaConta(supabase: SupabaseClient) {
   const { data } = await supabase.rpc("v2_minha_conta");
-  const linha = (data ?? [])[0] as { nome: string | null; tipo: string | null; email: string | null } | undefined;
-  return { nome: linha?.nome ?? "", tipo: tipoDaConta(linha?.tipo), email: linha?.email ?? "" };
+  const linha = (data ?? [])[0] as
+    { nome: string | null; tipo: string | null; email: string | null; whatsapp: string | null } | undefined;
+  return {
+    nome: linha?.nome ?? "",
+    tipo: tipoDaConta(linha?.tipo),
+    email: linha?.email ?? "",
+    whatsapp: linha?.whatsapp ?? null,
+  };
 }
 
 export function dataJogo(quando: string | null) {

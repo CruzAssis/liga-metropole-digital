@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { CampoWhatsapp } from "@/components/CampoWhatsapp";
 import { BotaoEnviar, Formulario } from "@/components/Formulario";
+import { minhaConta } from "@/lib/conta";
 import { MODALIDADES } from "@/lib/modalidades";
 import { MENSALIDADE_2027 } from "@/lib/regras";
 import { SETORES } from "@/lib/setores";
+import { usuarioAtual } from "@/lib/supabase/server";
 import { inscreverTime } from "./actions";
 
 export const metadata: Metadata = { title: "Inscrever meu time" };
@@ -52,7 +55,7 @@ function Bloco({
   children: ReactNode;
 }) {
   return (
-    <section className="flex flex-col gap-4 border-t border-linha pt-6 first:border-t-0 first:pt-0">
+    <section className="flex flex-col gap-4 border-t border-linha pt-6 first-of-type:border-t-0 first-of-type:pt-0">
       <div className="flex items-start gap-3">
         <span
           aria-hidden="true"
@@ -70,7 +73,10 @@ function Bloco({
   );
 }
 
-export default function Inscrever() {
+export default async function Inscrever() {
+  const { supabase } = await usuarioAtual();
+  const conta = await minhaConta(supabase);
+
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-6 py-6 sm:py-10">
       <div>
@@ -105,6 +111,11 @@ export default function Inscrever() {
             />
             <span className="ajuda block">Do jeito que o time é conhecido na várzea.</span>
           </label>
+          <CampoWhatsapp
+            valor={conta.whatsapp}
+            obrigatorio
+            ajuda="É por ele que a Liga fala com você. Além da Liga, só vê esse número o diretor de um time com convite ou jogo marcado com o seu."
+          />
           <fieldset className="flex flex-col gap-2.5">
             <legend className="rotulo">Modalidade</legend>
             <div className="grid gap-2.5 sm:grid-cols-3">

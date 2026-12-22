@@ -1,14 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { BotaoWhatsapp } from "@/components/BotaoWhatsapp";
+import { BotaoEnviar, Formulario } from "@/components/Formulario";
+import { dataJogo, inicioDaConta, minhaConta } from "@/lib/conta";
 import { falarComALiga, linkWhatsapp, SITE } from "@/lib/contato";
 import { infoDaModalidade, MODALIDADES, modalidadeDe } from "@/lib/modalidades";
-import { NOME_DO_TIPO, STATUS_JOGO, tipoDoRegistro } from "@/lib/regras";
+import { ABERTURA_2027, NOME_DO_TIPO, statusDoJogo, tipoDoRegistro } from "@/lib/regras";
 import { nomeDoSetor, setorPorSlug } from "@/lib/setores";
-import { redirect } from "next/navigation";
-import { inicioDaConta, minhaConta } from "@/lib/conta";
 import { usuarioAtual } from "@/lib/supabase/server";
 import type { JogadorDoElenco, MeuJogo, MeuTime } from "@/lib/tipos";
+import { tirarDoElenco } from "./actions";
 
 export const metadata: Metadata = { title: "Painel do time" };
 
@@ -30,24 +32,12 @@ const PROXIMO_PASSO_DO_STATUS: Record<MeuTime["status"], string | null> = {
   pending:
     "Avise a Liga no WhatsApp para adiantar a conferência. Assim que ela aprovar, o botão Marcar jogo aparece aqui.",
   approved: null,
-  rejected: "Fale com a Liga no WhatsApp para entender o motivo.",
+  rejected: "Corrija o que a Liga pediu e inscreva o time de novo. Dúvida? Chame a Liga no WhatsApp.",
   waitlist:
     "Avise a Liga no WhatsApp para adiantar a liberação. Assim que ela liberar, o botão Marcar jogo aparece aqui.",
 };
 
 const FOCO = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-azul-claro";
-
-function data(quando: string | null) {
-  if (!quando) return "Sem data";
-  return new Date(quando).toLocaleString("pt-BR", {
-    weekday: "short",
-    day: "2-digit",
-    month: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "America/Sao_Paulo",
-  });
-}
 
 function Grupo({
   id,
@@ -104,10 +94,11 @@ function Grupo({
                     {j.gols_fora !== null && <span className="text-azul-claro"> {j.gols_fora}</span>} {j.fora_nome}
                   </span>
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-suave">
-                    {data(j.quando)}
+                    {dataJogo(j.quando)}
                     <span className={`selo ${j.status === "live" ? "border-verde/60 text-verde" : "text-suave"}`}>
-                      {STATUS_JOGO[j.status] ?? j.status}
+                      {statusDoJogo(j)}
                     </span>
+                    {j.vale_ponto === false && <span className="selo text-suave">Amistoso</span>}
                   </span>
                 </span>
                 <span aria-hidden="true" className="shrink-0 text-xl text-suave">
@@ -132,7 +123,8 @@ export default async function Painel() {
   const meusJogos = (jogos ?? []) as MeuJogo[];
 
   if (meusTimes.length === 0) {
-    const conta = await minhaConta(supabase);
+    const [conta, { data: admin }] = await Promise.all([minhaConta(supabase), supabase.rpc("v2_sou_admin")]);
+    if (admin === true) redirect("/app/organizacao");
     if (conta.tipo !== "diretor") redirect(inicioDaConta(conta.tipo));
   }
 
@@ -194,41 +186,47 @@ export default async function Painel() {
     );
   }
 
+  // Cada jogo entra em um grupo só, pelo que falta e por quem precisa agir.
+  const agora = new Date();
+  const jaComecou = (j: MeuJogo) => j.quando !== null && new Date(j.quando) <= agora;
+  const placarComigo = (j: MeuJogo) =>
+    (j.status === "live" && j.sou_casa && jaComecou(j)) || (j.status === "awaiting_confirmation" && !j.sou_casa);
+  const pedidos = meusJogos.filter((j) => j.status === "scheduled" && j.cancelamento === "deles");
   const convites = meusJogos.filter((j) => j.status === "proposed" && !j.proposto_por_mim);
-  const aguardando = meusJogos.filter((j) => j.status === "proposed" && j.proposto_por_mim);
-  const proximos = meusJogos.filter((j) => ["scheduled", "live"].includes(j.status));
-  const paraConfirmar = meusJogos.filter((j) => j.status === "awaiting_confirmation");
-  const encerrados = meusJogos.filter((j) =>
-    ["confirmed", "closed", "disputed", "wo_host", "wo_visitor"].includes(j.status),
+  const placares = meusJogos.filter(placarComigo);
+  const proximos = meusJogos
+    .filter((j) => ["scheduled", "live"].includes(j.status) && !pedidos.includes(j) && !placares.includes(j))
+    .reverse();
+  const esperando = meusJogos.filter(
+    (j) => (j.status === "proposed" && j.proposto_por_mim) || (j.status === "awaiting_confirmation" && j.sou_casa),
   );
+  const disputas = meusJogos.filter((j) => j.status === "disputed");
+  const encerrados = meusJogos.filter((j) => ["confirmed", "closed", "wo_host", "wo_visitor"].includes(j.status));
 
-  const podeInscreverOutro = meusTimes.length < MODALIDADES.length;
+  const podeInscreverOutro = meusTimes.filter((t) => t.status !== "rejected").length < MODALIDADES.length;
   const temAprovado = meusTimes.some((t) => t.status === "approved");
+  const soRecusados = meusTimes.every((t) => t.status === "rejected");
+
+  const pendencias = [
+    { href: "#cancelamentos", total: pedidos.length, um: "pedido de cancelamento", varios: "pedidos de cancelamento" },
+    { href: "#convites", total: convites.length, um: "convite de jogo", varios: "convites de jogo" },
+    { href: "#placar", total: placares.length, um: "placar", varios: "placares" },
+  ].filter((p) => p.total > 0);
 
   const oQueFazerAgora =
-    convites.length > 0
-      ? convites.length === 1
-        ? "Você tem 1 convite de jogo para responder."
-        : `Você tem ${convites.length} convites de jogo para responder.`
-      : paraConfirmar.length > 0
-        ? paraConfirmar.length === 1
-          ? "Tem 1 placar para lançar ou confirmar."
-          : `Tem ${paraConfirmar.length} placares para lançar ou confirmar.`
-        : proximos.length > 0
-          ? proximos.length === 1
-            ? "Seu próximo jogo já está marcado. Confira data e adversário abaixo."
-            : `Você tem ${proximos.length} jogos marcados. Confira as datas abaixo.`
-          : temAprovado
-            ? "Nenhum jogo marcado. Marque o próximo jogo do time e comece a pontuar."
+    pendencias.length > 0
+      ? `Tem ${pendencias.map((p) => `${p.total} ${p.total === 1 ? p.um : p.varios}`).join(" e ")} esperando você.`
+      : proximos.length > 0
+        ? proximos.length === 1
+          ? "Seu próximo jogo já está marcado. Confira data e adversário abaixo."
+          : `Você tem ${proximos.length} jogos marcados. Confira as datas abaixo.`
+        : temAprovado
+          ? agora < new Date(`${ABERTURA_2027}T00:00:00-03:00`)
+            ? "Nenhum jogo marcado. Já dá para marcar amistoso; valendo ponto, a partir de 07/03/2027."
+            : "Nenhum jogo marcado. Marque o próximo jogo do time e comece a pontuar."
+          : soRecusados
+            ? "Sua inscrição não foi aprovada. Veja o motivo abaixo e inscreva o time de novo."
             : "Sua inscrição está com a Liga. Assim que liberar, você marca o primeiro jogo aqui.";
-
-  const atalhos = [
-    ...(convites.length > 0 ? [{ href: "#convites", rotulo: `Responder convites (${convites.length})` }] : []),
-    ...(paraConfirmar.length > 0
-      ? [{ href: "#placar", rotulo: `Lançar ou confirmar placar (${paraConfirmar.length})` }]
-      : []),
-    ...(proximos.length > 0 ? [{ href: "#proximos", rotulo: `Próximos jogos (${proximos.length})` }] : []),
-  ];
 
   return (
     <div className="flex flex-col gap-8">
@@ -237,15 +235,15 @@ export default async function Painel() {
         <p className="max-w-prose text-suave">
           <strong className="text-texto">O que fazer agora:</strong> {oQueFazerAgora}
         </p>
-        {atalhos.length > 0 && (
+        {pendencias.length > 0 && (
           <nav aria-label="Pendências do time" className="flex flex-wrap gap-2">
-            {atalhos.map((a) => (
+            {pendencias.map((p) => (
               <a
-                key={a.href}
-                href={a.href}
+                key={p.href}
+                href={p.href}
                 className={`inline-flex min-h-11 items-center rounded-full border border-alerta/60 px-4 text-sm font-semibold text-alerta transition hover:border-alerta ${FOCO}`}
               >
-                {a.rotulo}
+                {p.total} {p.total === 1 ? p.um : p.varios}
               </a>
             ))}
           </nav>
@@ -275,15 +273,26 @@ export default async function Painel() {
                   <p className="mt-2">
                     <span className={`selo ${COR_DO_STATUS[time.status]}`}>{STATUS_TIME[time.status]}</span>
                   </p>
+                  {time.status === "rejected" && time.motivo && (
+                    <p className="mt-3 rounded-xl border border-erro/40 border-l-4 border-l-erro bg-erro/10 px-4 py-3 text-sm">
+                      <span className="font-semibold">Motivo: </span>
+                      {time.motivo}
+                    </p>
+                  )}
                   {proximoPasso && <p className="mt-2 text-sm text-suave">{proximoPasso}</p>}
                 </div>
                 <div className="flex w-full shrink-0 flex-col gap-2 sm:w-auto sm:flex-row">
+                  {time.status === "rejected" && (
+                    <Link href="/app/inscrever" className={`botao w-full sm:w-auto ${FOCO}`}>
+                      Inscrever de novo
+                    </Link>
+                  )}
                   {time.status !== "approved" && (
                     <BotaoWhatsapp
-                      principal
+                      principal={time.status !== "rejected"}
                       href={falarComALiga(
                         time.status === "rejected"
-                          ? `Oi! Minha inscrição do ${time.nome} (${modalidade.nome}) foi recusada e quero entender o motivo.`
+                          ? `Oi! A inscrição do ${time.nome} (${modalidade.nome}) foi recusada e tenho uma dúvida sobre o motivo.`
                           : `Oi! Inscrevi o ${time.nome} na Liga Metrópole: ${modalidade.nome}, ${NOME_DO_TIPO[tipo].toLowerCase()}, Setor ${nomeDoSetor(time.zona)}. Pode conferir?`,
                       )}
                     >
@@ -334,7 +343,7 @@ export default async function Painel() {
                     <p className="text-sm text-suave">Ninguém entrou no elenco ainda.</p>
                   ) : (
                     <details>
-                      <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-azul-claro">
+                      <summary className="abrir text-sm font-semibold text-azul-claro">
                         Ver elenco ({extras[i].elenco.length} {extras[i].elenco.length === 1 ? "jogador" : "jogadores"})
                       </summary>
                       <ul className="mt-1 grid gap-1 text-sm sm:grid-cols-2">
@@ -346,6 +355,26 @@ export default async function Painel() {
                           </li>
                         ))}
                       </ul>
+                      <details className="mt-3">
+                        <summary className="abrir text-sm text-suave">Entrou alguém que não é do time?</summary>
+                        <Formulario acao={tirarDoElenco}>
+                          <label className="rotulo">
+                            Tirar do elenco
+                            <select name="jogador" className="campo" required defaultValue="">
+                              <option value="" disabled>
+                                Escolha o jogador
+                              </option>
+                              {extras[i].elenco.map((a) => (
+                                <option key={a.athlete_id} value={a.athlete_id}>
+                                  {a.nome}
+                                  {a.apelido ? ` (${a.apelido})` : ""}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                          <BotaoEnviar className="botao-secundario">Tirar do elenco</BotaoEnviar>
+                        </Formulario>
+                      </details>
                     </details>
                   )}
                 </div>
@@ -384,16 +413,22 @@ export default async function Painel() {
         )}
       </div>
 
+      <Grupo id="cancelamentos" titulo="Pediram para cancelar" jogos={pedidos} urgente />
       <Grupo id="convites" titulo="Convites para responder" jogos={convites} urgente />
-      <Grupo id="placar" titulo="Placar para lançar ou confirmar" jogos={paraConfirmar} urgente />
+      <Grupo id="placar" titulo="Placar para lançar ou confirmar" jogos={placares} urgente />
       <Grupo
         id="proximos"
         titulo="Próximos jogos"
         jogos={proximos}
-        vazio="Nenhum jogo marcado. Marque o próximo jogo do time."
+        vazio={
+          temAprovado
+            ? "Nenhum jogo marcado. Marque o próximo jogo do time."
+            : "Os jogos aparecem aqui depois que a Liga aprovar o time."
+        }
         acaoVazio={temAprovado ? { href: "/app/jogos/novo", rotulo: "Marcar jogo" } : undefined}
       />
-      <Grupo id="aguardando" titulo="Esperando o outro time aceitar" jogos={aguardando} />
+      <Grupo id="esperando" titulo="Esperando o outro time" jogos={esperando} />
+      <Grupo id="disputas" titulo="Com a Liga para decidir" jogos={disputas} />
       <Grupo id="encerrados" titulo="Jogos encerrados" jogos={encerrados} />
     </div>
   );

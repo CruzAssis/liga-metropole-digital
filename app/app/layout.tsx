@@ -24,8 +24,11 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
   }
   const { user, supabase } = await usuarioAtual();
   if (!user) redirect("/entrar?voltar=/app");
-  const { data: times } = await supabase.rpc("v2_meus_times");
-  const { tipo } = await minhaConta(supabase);
+  const [{ data: times }, { tipo }, { data: admin }] = await Promise.all([
+    supabase.rpc("v2_meus_times"),
+    minhaConta(supabase),
+    supabase.rpc("v2_sou_admin"),
+  ]);
   const meusTimes = (times ?? []) as MeuTime[];
   const diretor = tipo === "diretor" || meusTimes.length > 0;
   const podeMarcar = meusTimes.some((t) => t.status === "approved");
@@ -36,6 +39,11 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
         aria-label="Área logada"
         className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 text-sm sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
       >
+        {admin === true && (
+          <Link href="/app/organizacao" className={ITEM_NAV}>
+            Organização
+          </Link>
+        )}
         {diretor && (
           <Link href="/app" className={ITEM_NAV}>
             Painel do time

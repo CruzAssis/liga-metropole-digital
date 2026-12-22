@@ -13,8 +13,10 @@ export async function inscreverTime(_: EstadoForm, dados: FormData): Promise<Est
   const modalidade = String(dados.get("modalidade") ?? "");
   const mandos = Number(dados.get("mandos"));
   const bairro = String(dados.get("bairro") ?? "").trim();
+  const whatsapp = String(dados.get("whatsapp") ?? "").trim();
 
   if (!nome) return { erro: "Informe o nome do time." };
+  if (!whatsapp) return { erro: "Informe seu WhatsApp com DDD. É por ele que a Liga fala com o time." };
   if (!ehModalidade(modalidade)) return { erro: "Escolha a modalidade: campo, fut 7 ou salão." };
   if (!SETORES.some((s) => s.zona === zona)) return { erro: "Escolha o setor do time." };
   if (!setorComInscricoesAbertas(zona)) {
@@ -33,6 +35,7 @@ export async function inscreverTime(_: EstadoForm, dados: FormData): Promise<Est
     _modalidade: modalidade,
     _mandos_por_mes: mandos,
     _bairro: bairro || null,
+    _whatsapp: whatsapp,
   });
   if (error) return { erro: mensagemDeErro(error) };
   redirect("/app");

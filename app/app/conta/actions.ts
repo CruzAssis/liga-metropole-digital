@@ -10,7 +10,11 @@ export async function definirConta(_: EstadoForm, dados: FormData): Promise<Esta
   const nome = String(dados.get("nome") ?? "").trim();
   if (!tipo) return { erro: "Escolha se você é diretor, jogador ou torcedor." };
   const supabase = await criarClienteServidor();
-  const { error } = await supabase.rpc("v2_definir_conta", { _tipo: tipo, _nome: nome });
+  const { error } = await supabase.rpc("v2_definir_conta", {
+    _tipo: tipo,
+    _nome: nome,
+    _whatsapp: String(dados.get("whatsapp") ?? "").trim(),
+  });
   if (error) return { erro: error.message };
   redirect(inicioDaConta(tipo));
 }

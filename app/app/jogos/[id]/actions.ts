@@ -21,6 +21,25 @@ export async function responderConvite(_: EstadoForm, dados: FormData): Promise<
   return { ok: aceitar ? "Jogo marcado." : "Convite cancelado." };
 }
 
+const RESPOSTA_DO_CANCELAMENTO: Record<string, string> = {
+  pedido: "Pedido feito. O jogo cai quando o outro diretor concordar.",
+  cancelado: "Jogo cancelado.",
+  mantido: "Jogo mantido.",
+};
+
+export async function cancelarJogo(_: EstadoForm, dados: FormData): Promise<EstadoForm> {
+  const resposta = dados.get("resposta");
+  if (resposta !== "cancelar" && resposta !== "manter") return { erro: "Toque em cancelar ou manter." };
+  const supabase = await criarClienteServidor();
+  const { data, error } = await supabase.rpc("v2_cancelar_jogo", {
+    _match: idDoJogo(dados),
+    _cancelar: resposta === "cancelar",
+  });
+  if (error) return { erro: mensagemDeErro(error) };
+  revalidatePath(`/app/jogos/${idDoJogo(dados)}`);
+  return { ok: RESPOSTA_DO_CANCELAMENTO[String(data)] ?? "Pronto." };
+}
+
 export async function lancarPlacar(_: EstadoForm, dados: FormData): Promise<EstadoForm> {
   const [casa, fora] = ["gols_casa", "gols_fora"].map((campo) => {
     const valor = String(dados.get(campo) ?? "").trim();

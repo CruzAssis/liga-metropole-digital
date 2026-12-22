@@ -23,6 +23,15 @@ INSERT INTO public.competitions (id, name, season, zona, modalidade) VALUES
 CREATE FUNCTION pg_temp.como(_uid text) RETURNS void LANGUAGE sql AS
 $$ SELECT set_config('request.jwt.claim.sub', _uid, true); $$;
 
+-- Simula o upload da foto do jogo (o check-in só aceita foto que existe no storage).
+CREATE FUNCTION pg_temp.foto(_jogo uuid) RETURNS text LANGUAGE sql AS $$
+  INSERT INTO storage.objects (bucket_id, name) VALUES ('checkins', _jogo || '/foto.jpg') ON CONFLICT DO NOTHING;
+  SELECT 'https://exemplo.supabase.co/storage/v1/object/public/checkins/' || _jogo || '/foto.jpg';
+$$;
+-- Adianta o relógio de um jogo: passa a ter começado há 2 horas.
+CREATE FUNCTION pg_temp.ja_jogou(_jogo uuid) RETURNS void LANGUAGE sql AS
+$$ UPDATE public.matches SET scheduled_at = now() - interval '2 hours' WHERE id = _jogo; $$;
+
 -- Espera que o comando dê erro com o trecho de mensagem indicado.
 CREATE FUNCTION pg_temp.espera_erro(_sql text, _trecho text) RETURNS void LANGUAGE plpgsql AS $$
 BEGIN
@@ -47,20 +56,24 @@ DECLARE
 BEGIN
   -- inscrição: o tipo sai de quantas vezes por mês o time tem o campo ou a quadra
   PERFORM pg_temp.como(_dm);
-  _tm := public.v2_inscrever_time('Mandante FC', 'norte', 'campo', 4::smallint, 'Vila Medeiros');
+  _tm := public.v2_inscrever_time('Mandante FC', 'norte', 'campo', 4::smallint, 'Vila Medeiros', '(11) 98888-0001');
   PERFORM pg_temp.como(_dv);
-  _tv := public.v2_inscrever_time('Visitante EC', 'norte', 'campo', 0::smallint, 'Jaçanã');
+  _tv := public.v2_inscrever_time('Visitante EC', 'norte', 'campo', 0::smallint, 'Jaçanã', '11 98888-0002');
   -- inscrições abertas só no Norte: outro setor é recusado na inscrição
   PERFORM pg_temp.como(_dx);
   PERFORM pg_temp.espera_erro(
-    'SELECT public.v2_inscrever_time(''Misto da Leste'', ''leste'', ''campo'', 2::smallint, ''Penha'')',
+    'SELECT public.v2_inscrever_time(''Misto da Leste'', ''leste'', ''campo'', 2::smallint, ''Penha'', ''11988880003'')',
     'só para o Setor Norte');
-  _tx := public.v2_inscrever_time('Misto do Norte', 'norte', 'campo', 2::smallint, 'Penha');
+  PERFORM pg_temp.espera_erro(
+    'SELECT public.v2_inscrever_time(''Misto do Norte'', ''norte'', ''campo'', 2::smallint, ''Penha'', ''988880003'')',
+    'WhatsApp com DDD');
+  _tx := public.v2_inscrever_time('Misto do Norte', 'norte', 'campo', 2::smallint, 'Penha', '+55 11 98888-0003');
+  ASSERT (SELECT whatsapp FROM public.v2_minha_conta()) = '5511988880003', 'WhatsApp guardado só com dígitos e 55';
 
   -- um time por diretor em cada modalidade
   PERFORM pg_temp.como(_dm);
-  _t7 := public.v2_inscrever_time('Mandante Society', 'norte', 'fut7', 4::smallint, 'Vila Medeiros');
-  PERFORM pg_temp.espera_erro('SELECT public.v2_inscrever_time(''Outro FC'', ''norte'', ''campo'', 0::smallint)', 'nessa modalidade');
+  _t7 := public.v2_inscrever_time('Mandante Society', 'norte', 'fut7', 4::smallint, 'Vila Medeiros', '11988880001');
+  PERFORM pg_temp.espera_erro('SELECT public.v2_inscrever_time(''Outro FC'', ''norte'', ''campo'', 0::smallint, NULL, ''11988880001'')', 'nessa modalidade');
   ASSERT (SELECT modalidade FROM public.teams WHERE id = _t7) = 'fut7';
   ASSERT (SELECT modalidade FROM public.teams WHERE id = _tm) = 'campo';
 
@@ -89,10 +102,15 @@ BEGIN
   PERFORM public.v2_responder_convite(_j1, true);
   PERFORM pg_temp.como(_dm);
   PERFORM pg_temp.espera_erro(format('SELECT public.v2_lancar_placar(%L, 1, 0)', _j1), 'check-in');
-  PERFORM public.v2_checkin(_j1, 'https://exemplo/checkins/1.jpg', -23.48, -46.58);
+  PERFORM pg_temp.espera_erro(format('SELECT public.v2_checkin(%L, %L, 0, 0)', _j1, 'https://outro-site.com/foto.jpg'), 'não chegou');
+  PERFORM public.v2_checkin(_j1, pg_temp.foto(_j1), -23.48, -46.58);
+  PERFORM pg_temp.espera_erro(format('SELECT public.v2_lancar_placar(%L, 1, 0)', _j1), 'depois do horário');
+  PERFORM pg_temp.ja_jogou(_j1);
   PERFORM pg_temp.como(_dv);
   PERFORM pg_temp.espera_erro(format('SELECT public.v2_lancar_placar(%L, 0, 5)', _j1), 'time da casa');
   PERFORM pg_temp.como(_dm);
+  -- errou o placar: corrige antes de o visitante confirmar
+  PERFORM public.v2_lancar_placar(_j1, 1, 3);
   PERFORM public.v2_lancar_placar(_j1, 3, 1);
   PERFORM pg_temp.espera_erro(format('SELECT public.v2_confirmar_placar(%L, true)', _j1), 'visitante');
   PERFORM pg_temp.como(_dv);
@@ -111,7 +129,8 @@ BEGIN
   _j2 := public.v2_propor_jogo(_tx, _tv, true, now() + interval '2 hours', 'Campo da Penha', 'desafio');
   PERFORM pg_temp.como(_dv);
   PERFORM public.v2_responder_convite(_j2, true);
-  PERFORM public.v2_checkin(_j2, 'https://exemplo/checkins/2.jpg', -23.52, -46.54);
+  PERFORM public.v2_checkin(_j2, pg_temp.foto(_j2), -23.52, -46.54);
+  PERFORM pg_temp.ja_jogou(_j2);
   PERFORM pg_temp.como(_dx);
   PERFORM public.v2_lancar_placar(_j2, 0, 2);
   UPDATE public.matches SET host_filled_at = now() - interval '49 hours' WHERE id = _j2;
@@ -135,7 +154,7 @@ BEGIN
 
   -- W.O.: quem falta perde por 3x0 e leva -1 ponto
   UPDATE public.matches SET status = 'wo_visitor', checkin_em = NULL WHERE id = _j3;
-  SELECT * INTO _r FROM public.v2_ranking('leste', 2027::smallint) WHERE team_id = _tx;
+  SELECT * INTO _r FROM public.v2_ranking('norte', 2027::smallint) WHERE team_id = _tx;
   ASSERT _r.jogos = 2 AND _r.wo = 1 AND _r.pontos = -1 AND _r.gols_contra = 5, 'W.O. tira 1 ponto';
 
   -- cada modalidade tem o próprio ranking

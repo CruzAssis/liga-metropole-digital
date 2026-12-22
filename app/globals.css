@@ -211,6 +211,22 @@ h1, h2, h3 {
     @apply border-t-2 border-t-azul;
   }
 
+  /* Título de <details>: seta que gira ao abrir e área de toque de 44 px */
+  .abrir {
+    @apply flex min-h-11 cursor-pointer list-none items-center gap-2;
+  }
+  .abrir::-webkit-details-marker {
+    display: none;
+  }
+  .abrir::before {
+    content: "▸";
+    @apply text-sm text-azul-claro;
+    transition: transform var(--transicao);
+  }
+  details[open] > .abrir::before {
+    transform: rotate(90deg);
+  }
+
   /* ------------------------------------------------------------------ */
   /* Formulários                                                         */
   /* ------------------------------------------------------------------ */

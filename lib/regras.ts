@@ -149,3 +149,12 @@ export const STATUS_JOGO: Record<string, string> = {
   wo_visitor: "W.O. do visitante",
   cancelled: "Cancelado",
 };
+
+/** Fim da 1ª fase de 2027. O ranking conta os jogos da abertura até este dia. */
+export const FIM_1A_FASE_2027 = "2027-10-31";
+
+/** Status para a tela. Jogo fora da 1ª fase é amistoso: fica registrado, mas não pontua. */
+export function statusDoJogo(jogo: { status: string; vale_ponto?: boolean | null }): string {
+  if (jogo.status === "confirmed" && jogo.vale_ponto === false) return "Encerrado";
+  return STATUS_JOGO[jogo.status] ?? jogo.status;
+}

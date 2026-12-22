@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { CampoWhatsapp } from "@/components/CampoWhatsapp";
 import { BotaoEnviar, Formulario } from "@/components/Formulario";
 import { DESCRICAO_DA_CONTA, minhaConta, NOME_DA_CONTA, type TipoConta } from "@/lib/conta";
 import { usuarioAtual } from "@/lib/supabase/server";
@@ -24,8 +25,12 @@ export default async function Conta() {
       <Formulario acao={definirConta} className="cartao flex flex-col gap-4">
         <label className="rotulo">
           Seu nome
-          <input name="nome" className="campo" defaultValue={conta.nome || nomeGoogle} required />
+          <input name="nome" className="campo" defaultValue={conta.nome || nomeGoogle} maxLength={80} required />
         </label>
+        <CampoWhatsapp
+          valor={conta.whatsapp}
+          ajuda="Quem dirige time precisa deixar. Só a Liga e o diretor de um time com jogo marcado com o seu veem o número."
+        />
         <fieldset className="flex flex-col gap-2">
           <legend className="rotulo">Você é</legend>
           {TIPOS.map((t) => (
