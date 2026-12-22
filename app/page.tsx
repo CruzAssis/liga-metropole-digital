@@ -1,20 +1,22 @@
 import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { BotaoWhatsapp } from "@/components/BotaoWhatsapp";
+import { falarComALiga, LISTA_DE_INTERESSE } from "@/lib/contato";
 import { MODALIDADES, modalidadeDe, modalidadeInvalida } from "@/lib/modalidades";
 import { FIM_PROMOCAO_FUNDADORES, MENSALIDADE_2027 } from "@/lib/regras";
 import { SETORES } from "@/lib/setores";
 
-const LISTA_DE_INTERESSE = "https://ig.me/m/ligametropole";
-
 const PASSOS = [
   {
     titulo: "Inscreva o time",
-    texto: "As inscrições estão abertas no Setor Norte. Escolha a modalidade e diga com que frequência vocês têm o campo ou a quadra. Isso define se o time é mandante, misto ou visitante.",
+    texto:
+      "As inscrições estão abertas no Setor Norte. Escolha a modalidade e diga com que frequência vocês têm o campo ou a quadra. Isso define se o time é mandante, misto ou visitante.",
   },
   {
     titulo: "Marque os jogos",
-    texto: "Registre o jogo que já ia acontecer, desafie um time da Liga ou pegue uma data livre no campo ou na quadra de um mandante.",
+    texto:
+      "Registre o jogo que já ia acontecer ou desafie um time da Liga. O outro diretor aceita pelo celular e o jogo fica marcado.",
   },
   {
     titulo: "Check-in e placar",
@@ -31,7 +33,8 @@ const TIPOS = [
   {
     nome: "Misto",
     selo: "Ranking de mandantes",
-    texto: "Divide o campo ou a quadra com outro time e joga em casa semana sim, semana não. Pode entrar sozinho ou mesclar os dois times — nos dois casos, joga como mandante.",
+    texto:
+      "Divide o campo ou a quadra com outro time e joga em casa semana sim, semana não. Pode entrar sozinho ou mesclar os dois times — nos dois casos, joga como mandante.",
   },
   {
     nome: "Visitante",
@@ -51,13 +54,39 @@ const CALENDARIO = [
   { quando: "Dezembro", oque: "Final do setor (mandante x visitante) e Copa Metrópole SP entre os campeões" },
 ];
 
+const DUVIDAS = [
+  {
+    pergunta: "Quanto custa?",
+    resposta: `R$ ${MENSALIDADE_2027} por mês por time em 2027. Quem se inscreve até 28/02/2027 não paga inscrição. A mensalidade é do time, não de cada jogador.`,
+  },
+  {
+    pergunta: "Quem cuida do campo e da arbitragem?",
+    resposta:
+      "O time da casa recebe no campo ou na quadra dele. Na 1ª fase, a arbitragem é combinada entre os dois times. A Liga cuida do ranking, dos placares e das disputas.",
+  },
+  {
+    pergunta: "E se o outro time não aparecer?",
+    resposta: "É W.O.: quem faltou perde por 3 a 0 e ainda perde 1 ponto no ranking.",
+  },
+  {
+    pergunta: "Meu time já joga outro campeonato. Pode entrar?",
+    resposta: "Pode. A Liga não pede exclusividade.",
+  },
+  {
+    pergunta: "Precisa baixar aplicativo?",
+    resposta: "Não. Abre no navegador do celular, e dá para colocar o atalho na tela inicial.",
+  },
+];
+
 type Props = { searchParams: Promise<{ modalidade?: string | string[] }> };
 
 export default async function Inicio({ searchParams }: Props) {
   const parametroModalidade = (await searchParams).modalidade;
   if (modalidadeInvalida(parametroModalidade)) redirect("/");
   const modalidade = modalidadeDe(parametroModalidade);
-  const prazo = new Date(`${FIM_PROMOCAO_FUNDADORES}T23:59:59-03:00`).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
+  const prazo = new Date(`${FIM_PROMOCAO_FUNDADORES}T23:59:59-03:00`).toLocaleDateString("pt-BR", {
+    timeZone: "America/Sao_Paulo",
+  });
 
   const fatos = [
     { valor: `R$ ${MENSALIDADE_2027}`, rotulo: "por time, por mês, em 2027" },
@@ -70,18 +99,21 @@ export default async function Inicio({ searchParams }: Props) {
     <div className="flex flex-col gap-16 py-6 sm:gap-20 sm:py-10">
       {/* ---------------- Hero ---------------- */}
       <section className="relative isolate overflow-hidden rounded-painel border border-linha bg-painel shadow-elevado">
-        <Image
-          src="/img/home-bg.png"
-          alt=""
-          fill
-          priority
-          sizes="(max-width: 1152px) 100vw, 1152px"
-          className="object-cover object-[78%_center] sm:object-right"
-        />
-        {/* Véu escuro para leitura: sólido à esquerda, abre para a foto à direita */}
+        {/* No celular a foto fica só no alto, com os rostos livres; o texto começa embaixo dela. */}
+        <div className="absolute inset-x-0 top-0 h-80 sm:inset-0 sm:h-auto">
+          <Image
+            src="/img/home-topo.jpg"
+            alt=""
+            fill
+            priority
+            sizes="(max-width: 639px) 610px, (max-width: 1152px) 100vw, 1152px"
+            className="object-cover object-[88%_top] sm:object-right"
+          />
+        </div>
+        {/* Véu escuro para leitura: sólido sob o texto, abre para a foto */}
         <div
           aria-hidden="true"
-          className="absolute inset-0 bg-[linear-gradient(90deg,rgba(9,13,20,0.96)_0%,rgba(9,13,20,0.88)_52%,rgba(9,13,20,0.35)_78%,rgba(9,13,20,0.15)_100%)] max-sm:bg-[linear-gradient(0deg,rgba(9,13,20,0.97)_0%,rgba(9,13,20,0.82)_58%,rgba(9,13,20,0.35)_100%)]"
+          className="absolute inset-0 bg-[linear-gradient(90deg,rgba(9,13,20,0.96)_0%,rgba(9,13,20,0.88)_52%,rgba(9,13,20,0.35)_78%,rgba(9,13,20,0.15)_100%)] max-sm:bg-[linear-gradient(180deg,rgba(9,13,20,0)_0,rgba(9,13,20,0.15)_130px,rgba(9,13,20,0.9)_235px,#090d14_310px)]"
         />
         <div className="relative flex max-w-2xl flex-col gap-5 px-5 pt-56 pb-8 sm:px-10 sm:py-16">
           <p className="flex flex-wrap items-center gap-2">
@@ -112,11 +144,17 @@ export default async function Inicio({ searchParams }: Props) {
           </p>
           <p className="text-sm text-suave">
             É jogador ou torcedor?{" "}
-            <Link href="/entrar?modo=cadastro&tipo=jogador" className="font-semibold text-azul-claro hover:text-texto hover:underline">
+            <Link
+              href="/entrar?modo=cadastro&tipo=jogador"
+              className="font-semibold text-azul-claro hover:text-texto hover:underline"
+            >
               Entrar como jogador
             </Link>{" "}
             ou{" "}
-            <Link href="/entrar?modo=cadastro&tipo=torcedor" className="font-semibold text-azul-claro hover:text-texto hover:underline">
+            <Link
+              href="/entrar?modo=cadastro&tipo=torcedor"
+              className="font-semibold text-azul-claro hover:text-texto hover:underline"
+            >
               como torcedor
             </Link>
             .
@@ -238,7 +276,10 @@ export default async function Inicio({ searchParams }: Props) {
                 Mandante é quem tem {m.lugar === "campo" ? "o campo" : "horário fixo na quadra"} toda semana. Jogos{" "}
                 {m.quando}.
               </p>
-              <Link href={`/?modalidade=${m.slug}#setores`} className="mt-auto inline-flex min-h-11 items-center font-semibold text-azul-claro hover:text-texto hover:underline">
+              <Link
+                href={`/?modalidade=${m.slug}#setores`}
+                className="mt-auto inline-flex min-h-11 items-center font-semibold text-azul-claro hover:text-texto hover:underline"
+              >
                 Ver rankings de {m.nome.toLowerCase()} →
               </Link>
             </li>
@@ -264,8 +305,8 @@ export default async function Inicio({ searchParams }: Props) {
 
         <h3 className="mt-10 text-2xl font-bold">Três tipos de time</h3>
         <p className="subtitulo-secao">
-          O que define o tipo é a frequência com que vocês têm o campo ou a quadra. Mandante e misto jogam no ranking
-          de mandantes; visitante tem ranking próprio.
+          O que define o tipo é a frequência com que vocês têm o campo ou a quadra. Mandante e misto jogam no ranking de
+          mandantes; visitante tem ranking próprio.
         </p>
         <ul className="mt-5 grid gap-3 md:grid-cols-3">
           {TIPOS.map((t) => (
@@ -299,6 +340,30 @@ export default async function Inicio({ searchParams }: Props) {
         </ol>
       </section>
 
+      {/* ---------------- Dúvidas ---------------- */}
+      <section id="duvidas" className="secao">
+        <p className="olho">Antes de inscrever</p>
+        <h2 className="titulo-secao mt-2">Dúvidas</h2>
+        <div className="mt-6 overflow-hidden rounded-cartao border border-linha bg-painel shadow-cartao">
+          {DUVIDAS.map((d, i) => (
+            <details key={d.pergunta} className={`group px-5 ${i > 0 ? "border-t border-linha" : ""}`}>
+              <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-3 font-semibold [&::-webkit-details-marker]:hidden">
+                {d.pergunta}
+                <span aria-hidden="true" className="text-xl text-azul-claro transition group-open:rotate-45">
+                  +
+                </span>
+              </summary>
+              <p className="max-w-3xl pb-5 text-suave">{d.resposta}</p>
+            </details>
+          ))}
+        </div>
+        <div className="mt-4">
+          <BotaoWhatsapp href={falarComALiga("Oi! Vim pelo site da Liga Metrópole e tenho uma dúvida: ")}>
+            Perguntar no WhatsApp
+          </BotaoWhatsapp>
+        </div>
+      </section>
+
       {/* ---------------- Fundadores + fechamento ---------------- */}
       <section id="fundadores" className="secao relative isolate overflow-hidden rounded-painel bg-azul shadow-elevado">
         <Image
@@ -310,9 +375,7 @@ export default async function Inicio({ searchParams }: Props) {
         />
         <div className="relative flex flex-col gap-5 px-5 py-10 sm:px-10 sm:py-14">
           <p className="text-sm font-semibold tracking-widest text-white/80 uppercase">Times Fundadores</p>
-          <h2 className="max-w-xl text-4xl font-bold sm:text-5xl">
-            Entre até {prazo} e não pague inscrição.
-          </h2>
+          <h2 className="max-w-xl text-4xl font-bold sm:text-5xl">Entre até {prazo} e não pague inscrição.</h2>
           <p className="max-w-2xl text-lg text-white/90">
             Quem entra no prazo é Time Fundador: paga só a mensalidade de R$ {MENSALIDADE_2027}/mês, ganha selo
             permanente e, se tiver campo ou quadra, a placa oficial da Liga. Sem limite de inscritos — as inscrições

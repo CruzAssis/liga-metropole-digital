@@ -1,4 +1,3 @@
-@import url("https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&display=swap");
 @import "tailwindcss";
 
 /* ==========================================================================
@@ -9,6 +8,12 @@
    Números sempre tabulares. Uma cor de destaque por seção (azul é a padrão;
    verde só para status "aberto/confirmado", âmbar só para alerta).
    ========================================================================== */
+
+@theme inline {
+  /* Tipografia: as variáveis vêm de next/font, em app/layout.tsx */
+  --font-display: var(--fonte-titulo), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--fonte-texto), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
 
 @theme {
   /* Cores */
@@ -26,10 +31,6 @@
   --color-verde: #4ade80;
   --color-alerta: #f59e0b;
   --color-erro: #ffa3a3;
-
-  /* Tipografia */
-  --font-display: "Barlow Condensed", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "Barlow", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 
   /* Raios */
   --radius-controle: 0.75rem; /* botões e campos */
@@ -152,6 +153,20 @@ h1, h2, h3 {
   .botao-claro[aria-disabled="true"] {
     @apply cursor-not-allowed opacity-50 shadow-none;
     transform: none;
+  }
+
+  /* WhatsApp: verde só no botão que abre a conversa */
+  .botao-whatsapp {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-controle px-5 py-2.5 text-center font-semibold shadow-cartao;
+    background: #25d366;
+    color: #06240f; /* 9:1 sobre o verde; branco ficaria em 2:1 */
+    transition: background-color var(--transicao), transform var(--transicao);
+  }
+  .botao-whatsapp:hover {
+    background: #1fbe5b;
+  }
+  .botao-whatsapp:active {
+    transform: translateY(1px);
   }
 
   /* Botão fantasma: ação terciária, sem caixa (ex.: "cancelar", "voltar") */

@@ -4,12 +4,8 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { EstadoForm } from "@/components/Formulario";
 import { inicioDaConta, tipoDaConta } from "@/lib/conta";
+import { destinoSeguro } from "@/lib/destino";
 import { criarClienteServidor } from "@/lib/supabase/server";
-
-function destinoSeguro(valor: FormDataEntryValue | string | null): string {
-  const v = typeof valor === "string" ? valor : "";
-  return v.startsWith("/") && !v.startsWith("//") ? v : "/app";
-}
 
 export async function entrar(_: EstadoForm, dados: FormData): Promise<EstadoForm> {
   const email = String(dados.get("email") ?? "").trim();
@@ -18,7 +14,10 @@ export async function entrar(_: EstadoForm, dados: FormData): Promise<EstadoForm
 
   const supabase = await criarClienteServidor();
   const { error } = await supabase.auth.signInWithPassword({ email, password: senha });
-  if (error) return { erro: "E-mail ou senha incorretos." };
+  if (error) {
+    if (error.status === 429) return { erro: "Muitas tentativas seguidas. Espere alguns minutos e tente de novo." };
+    return { erro: "E-mail ou senha incorretos." };
+  }
   redirect(destinoSeguro(dados.get("voltar")));
 }
 
@@ -48,7 +47,15 @@ export async function criarConta(_: EstadoForm, dados: FormData): Promise<Estado
       emailRedirectTo: `${origem}/auth/callback?voltar=${encodeURIComponent(destino)}`,
     },
   });
-  if (error) return { erro: "Não foi possível criar a conta. Esse e-mail pode já estar em uso." };
+  if (error) {
+    if (error.code === "user_already_exists" || error.code === "email_exists") {
+      return { erro: "Esse e-mail já tem conta na Liga. Toque em “Entrar” e use a sua senha." };
+    }
+    if (error.code === "weak_password")
+      return { erro: "Senha fraca. Misture letras e números, com 8 caracteres ou mais." };
+    if (error.status === 429) return { erro: "Muitas tentativas seguidas. Espere alguns minutos e tente de novo." };
+    return { erro: "Não foi possível criar a conta agora. Confira o e-mail e tente de novo." };
+  }
   if (!data.session) return { ok: "Conta criada. Confirme pelo link que enviamos para o seu e-mail e depois entre." };
   redirect(destino !== "/app" ? destino : tipo === "diretor" ? "/app/inscrever" : inicioDaConta(tipo));
 }
@@ -64,7 +71,9 @@ export async function recuperarSenha(_: EstadoForm, dados: FormData): Promise<Es
     redirectTo: `${origem}/auth/callback?voltar=${encodeURIComponent("/entrar/redefinir")}`,
   });
   // Resposta igual exista ou não a conta, para não revelar e-mails cadastrados.
-  return { ok: "Se esse e-mail tiver conta na Liga, enviamos um link para redefinir a senha. Confira sua caixa de entrada." };
+  return {
+    ok: "Se esse e-mail tiver conta na Liga, o link para criar uma senha nova está a caminho. Olhe também o spam. Se não chegar em 10 minutos, chame a Liga no WhatsApp, no botão abaixo.",
+  };
 }
 
 export async function redefinirSenha(_: EstadoForm, dados: FormData): Promise<EstadoForm> {

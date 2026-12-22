@@ -1,7 +1,11 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { destinoSeguro } from "@/lib/destino";
 
-// Renova a sessão do Supabase e protege a área do time (/app).
+// Quem chega por estes caminhos quase sempre ainda não tem conta: cai direto em "Criar conta".
+const PRIMEIRO_ACESSO = ["/app/inscrever", "/app/jogador"];
+
+// Renova a sessão do Supabase e protege a área logada (/app).
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -24,17 +28,32 @@ export async function proxy(request: NextRequest) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
+  const { pathname, search, searchParams } = request.nextUrl;
 
-  if (!user && request.nextUrl.pathname.startsWith("/app")) {
+  if (!user && pathname.startsWith("/app")) {
     const destino = request.nextUrl.clone();
     destino.pathname = "/entrar";
     destino.search = "";
-    destino.searchParams.set("voltar", request.nextUrl.pathname);
-    return NextResponse.redirect(destino);
+    if (PRIMEIRO_ACESSO.includes(pathname)) destino.searchParams.set("modo", "cadastro");
+    // Guarda o endereço inteiro: o convite do elenco leva o código em ?codigo=.
+    destino.searchParams.set("voltar", pathname + search);
+    return redirecionar(destino, response);
+  }
+
+  // Já está logado: não faz sentido pedir a senha de novo.
+  if (user && pathname === "/entrar") {
+    return redirecionar(new URL(destinoSeguro(searchParams.get("voltar")), request.url), response);
   }
   return response;
 }
 
+/** Redireciona sem perder os cookies de sessão que acabaram de ser renovados. */
+function redirecionar(destino: URL, de: NextResponse) {
+  const resposta = NextResponse.redirect(destino);
+  de.cookies.getAll().forEach((cookie) => resposta.cookies.set(cookie));
+  return resposta;
+}
+
 export const config = {
-  matcher: ["/app/:path*", "/entrar"],
+  matcher: ["/app/:path*", "/entrar", "/jogos/:path*"],
 };

@@ -1,8 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BotaoGoogle } from "@/components/BotaoGoogle";
+import { BotaoWhatsapp } from "@/components/BotaoWhatsapp";
 import { FormularioCadastro, FormularioLogin, FormularioRecuperar } from "@/components/EntrarFormularios";
 import { tipoDaConta } from "@/lib/conta";
+import { falarComALiga } from "@/lib/contato";
+import { destinoSeguro } from "@/lib/destino";
+import { googleLigado } from "@/lib/provedores";
 
 type Props = { searchParams: Promise<{ modo?: string; voltar?: string; tipo?: string; erro?: string }> };
 
@@ -13,9 +17,10 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
   return { title: "Entrar" };
 }
 
-function destinoSeguro(valor: string | undefined): string {
-  return valor && valor.startsWith("/") && !valor.startsWith("//") ? valor : "/app";
-}
+const AVISOS: Record<string, string> = {
+  google: "Não deu para entrar com o Google. Tente de novo ou use e-mail e senha.",
+  link: "Esse link expirou, já foi usado ou foi aberto em outro navegador. Peça um novo e abra no mesmo celular em que pediu.",
+};
 
 const FOCO = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-azul-claro";
 
@@ -27,6 +32,9 @@ export default async function PaginaEntrar({ searchParams }: Props) {
   // Quem veio de "Inscrever meu time" é diretor, salvo escolha explícita na URL.
   const tipoInicial = tipoDaConta(tipo) ?? (destino.startsWith("/app/inscrever") ? "diretor" : "jogador");
   const veioInscrever = destino.startsWith("/app/inscrever");
+  const veioDoElenco = destino.startsWith("/app/jogador?codigo=");
+  const google = !recuperar && (await googleLigado());
+  const aviso = erro ? AVISOS[erro] : undefined;
 
   const parametros = new URLSearchParams();
   if (destino !== "/app") parametros.set("voltar", destino);
@@ -60,7 +68,9 @@ export default async function PaginaEntrar({ searchParams }: Props) {
           {cadastro
             ? veioInscrever
               ? "Crie a conta de diretor e você já volta para a inscrição do seu time."
-              : "Diretor inscreve o time, jogador entra no elenco e torcedor acompanha os jogos. Uma conta só para tudo isso."
+              : veioDoElenco
+                ? "Crie a conta de jogador e você já volta para entrar no elenco do seu time."
+                : "Diretor inscreve o time, jogador entra no elenco e torcedor acompanha os jogos. Uma conta só para tudo isso."
             : recuperar
               ? "Digite o e-mail da sua conta. A gente envia um link para você criar uma senha nova."
               : veioInscrever
@@ -69,12 +79,12 @@ export default async function PaginaEntrar({ searchParams }: Props) {
         </p>
       </div>
 
-      {erro === "google" && (
+      {aviso && (
         <p
           role="alert"
           className="rounded-xl border border-erro/40 border-l-4 border-l-erro bg-erro/10 px-4 py-3.5 text-sm leading-relaxed font-medium text-erro"
         >
-          Não deu para entrar com o Google. Tente de novo ou use e-mail e senha.
+          {aviso}
         </p>
       )}
 
@@ -82,6 +92,14 @@ export default async function PaginaEntrar({ searchParams }: Props) {
         {recuperar ? (
           <>
             <FormularioRecuperar destino={destino} />
+            <BotaoWhatsapp
+              href={falarComALiga(
+                "Oi! Esqueci minha senha da Liga Metrópole e o link não chegou. Meu e-mail da conta é: ",
+              )}
+              className="sm:w-full"
+            >
+              O link não chegou? Chame a Liga
+            </BotaoWhatsapp>
             <p className="text-center text-sm text-suave">
               Lembrou a senha?{" "}
               <Link
@@ -94,7 +112,10 @@ export default async function PaginaEntrar({ searchParams }: Props) {
           </>
         ) : (
           <>
-            <nav aria-label="Entrar ou criar conta" className="flex gap-1 rounded-xl border border-linha bg-painel-2 p-1">
+            <nav
+              aria-label="Entrar ou criar conta"
+              className="flex gap-1 rounded-xl border border-linha bg-painel-2 p-1"
+            >
               <Link href={linkEntrar} aria-current={!cadastro ? "page" : undefined} className={aba(!cadastro)}>
                 Entrar
               </Link>
@@ -102,12 +123,16 @@ export default async function PaginaEntrar({ searchParams }: Props) {
                 Criar conta
               </Link>
             </nav>
-            <BotaoGoogle voltar={destino} />
-            <p className="flex items-center gap-3 text-xs tracking-widest text-suave uppercase">
-              <span className="h-px flex-1 bg-linha" />
-              ou com e-mail
-              <span className="h-px flex-1 bg-linha" />
-            </p>
+            {google && (
+              <>
+                <BotaoGoogle voltar={destino} />
+                <p className="flex items-center gap-3 text-xs tracking-widest text-suave uppercase">
+                  <span className="h-px flex-1 bg-linha" />
+                  ou com e-mail
+                  <span className="h-px flex-1 bg-linha" />
+                </p>
+              </>
+            )}
             {cadastro ? (
               <FormularioCadastro destino={destino} tipoInicial={tipoInicial} />
             ) : (

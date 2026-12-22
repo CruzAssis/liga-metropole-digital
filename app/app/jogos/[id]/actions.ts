@@ -10,27 +10,38 @@ function idDoJogo(dados: FormData) {
 }
 
 export async function responderConvite(_: EstadoForm, dados: FormData): Promise<EstadoForm> {
+  // Resposta explícita: sem ela, um toque em "Aceitar" num navegador antigo viraria recusa.
+  const resposta = dados.get("resposta");
+  if (resposta !== "aceitar" && resposta !== "recusar") return { erro: "Toque em aceitar ou recusar." };
+  const aceitar = resposta === "aceitar";
   const supabase = await criarClienteServidor();
-  const aceitar = dados.get("resposta") === "aceitar";
   const { error } = await supabase.rpc("v2_responder_convite", { _match: idDoJogo(dados), _aceitar: aceitar });
   if (error) return { erro: mensagemDeErro(error) };
   revalidatePath(`/app/jogos/${idDoJogo(dados)}`);
-  return { ok: aceitar ? "Jogo marcado." : "Convite recusado." };
+  return { ok: aceitar ? "Jogo marcado." : "Convite cancelado." };
 }
 
 export async function lancarPlacar(_: EstadoForm, dados: FormData): Promise<EstadoForm> {
-  const casa = Number(dados.get("gols_casa"));
-  const fora = Number(dados.get("gols_fora"));
-  if (!Number.isInteger(casa) || !Number.isInteger(fora)) return { erro: "Informe o placar." };
+  const [casa, fora] = ["gols_casa", "gols_fora"].map((campo) => {
+    const valor = String(dados.get(campo) ?? "").trim();
+    return /^\d{1,2}$/.test(valor) ? Number(valor) : null;
+  });
+  if (casa === null || fora === null) return { erro: "Informe os gols dos dois times." };
   const supabase = await criarClienteServidor();
-  const { error } = await supabase.rpc("v2_lancar_placar", { _match: idDoJogo(dados), _gols_casa: casa, _gols_fora: fora });
+  const { error } = await supabase.rpc("v2_lancar_placar", {
+    _match: idDoJogo(dados),
+    _gols_casa: casa,
+    _gols_fora: fora,
+  });
   if (error) return { erro: mensagemDeErro(error) };
   revalidatePath(`/app/jogos/${idDoJogo(dados)}`);
   return { ok: "Placar enviado. O visitante tem 48 horas para confirmar." };
 }
 
 export async function confirmarPlacar(_: EstadoForm, dados: FormData): Promise<EstadoForm> {
-  const confirmar = dados.get("resposta") === "confirmar";
+  const resposta = dados.get("resposta");
+  if (resposta !== "confirmar" && resposta !== "contestar") return { erro: "Toque em confirmar ou contestar." };
+  const confirmar = resposta === "confirmar";
   const motivo = String(dados.get("motivo") ?? "").trim();
   const supabase = await criarClienteServidor();
   const { error } = await supabase.rpc("v2_confirmar_placar", {

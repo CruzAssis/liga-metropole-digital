@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { DuvidasContato } from "@/components/DuvidasContato";
 
 export const metadata: Metadata = { title: "Política de Privacidade" };
 
@@ -6,12 +7,17 @@ const SECOES = [
   {
     titulo: "Dados que coletamos",
     texto:
-      "Dados da conta (nome e e-mail), dados do time (nome, setor, bairro, modalidade e tipo), elenco informado pelo diretor, jogos, placares, fotos de check-in e votos de craque do jogo. Não pedimos dados de pagamento neste aplicativo.",
+      "Dados da conta (nome e e-mail), dados do time (nome, setor, bairro, modalidade e tipo), apelido e posição de quem entra no elenco, presença nos jogos, placares, avaliações, votos de craque do jogo e, no check-in, a foto do jogo e a localização do celular de quem fez. Não pedimos dados de pagamento neste aplicativo.",
   },
   {
     titulo: "Para que usamos",
     texto:
-      "Para operar a Liga: montar rankings, marcar e confirmar jogos, avisar sobre partidas e resultados e mostrar as páginas públicas de ranking com nome do time, setor e números esportivos. Nome e e-mail de diretores, jogadores e torcedores não aparecem nas páginas públicas.",
+      "Para operar a Liga: montar rankings, marcar e confirmar jogos, avisar sobre partidas e resultados e mostrar as páginas públicas de ranking com nome do time, setor e números esportivos. O apelido ou o nome de quem está no elenco aparece na votação de craque do jogo. E-mail não aparece em página pública.",
+  },
+  {
+    titulo: "Fotos do jogo",
+    texto:
+      "A foto do check-in prova que o jogo aconteceu e pode ser usada pela Liga para divulgar a rodada. Quem aparece na foto e não quiser essa divulgação pode pedir a retirada pelos canais da Liga.",
   },
   {
     titulo: "Compartilhamento",
@@ -40,13 +46,7 @@ export default function PaginaPrivacidade() {
           <p className="mt-2 text-suave">{s.texto}</p>
         </section>
       ))}
-      <p className="text-sm text-suave">
-        Dúvidas: fale com a Liga pelo Instagram{" "}
-        <a href="https://www.instagram.com/ligametropole" target="_blank" rel="noreferrer" className="text-azul-claro hover:underline">
-          @ligametropole
-        </a>
-        .
-      </p>
+      <DuvidasContato />
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Avisos, type Aviso } from "@/components/Avisos";
-import { BotaoEnviar, Formulario } from "@/components/Formulario";
+import { BotaoEnviar, Formulario, Mensagens } from "@/components/Formulario";
 import { dataJogo } from "@/lib/conta";
 import { infoDaModalidade, modalidadeDe } from "@/lib/modalidades";
 import { nomeDoSetor } from "@/lib/setores";
@@ -23,9 +23,23 @@ type Elenco = {
   vermelhos: number;
   craque: number;
 };
-type Jogo = { match_id: string; status: string; quando: string | null; local: string | null; casa_nome: string; fora_nome: string };
+type Jogo = {
+  match_id: string;
+  status: string;
+  quando: string | null;
+  local: string | null;
+  casa_nome: string;
+  fora_nome: string;
+};
 
-export default async function AreaJogador() {
+type Props = { searchParams: Promise<{ codigo?: string | string[]; entrou?: string }> };
+
+export default async function AreaJogador({ searchParams }: Props) {
+  const { codigo: parametro, entrou } = await searchParams;
+  const codigo = String(Array.isArray(parametro) ? parametro[0] : (parametro ?? ""))
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, "")
+    .slice(0, 12);
   const { supabase } = await usuarioAtual();
   const [{ data: el }, { data: av }, { data: pr }] = await Promise.all([
     supabase.rpc("v2_meus_elencos"),
@@ -43,19 +57,70 @@ export default async function AreaJogador() {
     }),
   );
 
+  const entrar = (
+    <section className={`cartao flex flex-col gap-3 ${codigo ? "cartao-destaque" : ""}`}>
+      <h2 className="text-xl font-bold">{elencos.length ? "Entrar em outro elenco" : "Entre no elenco do seu time"}</h2>
+      <p className="text-sm text-suave">
+        {codigo
+          ? "O código do convite já está preenchido. Coloque seu apelido e sua posição e confirme."
+          : "Peça o código ao diretor do time: ele aparece no painel do time. Um time por modalidade em cada temporada."}
+      </p>
+      <Formulario acao={entrarNoElenco}>
+        <label className="rotulo">
+          Código do time
+          <input
+            name="codigo"
+            className="campo uppercase"
+            maxLength={12}
+            required
+            defaultValue={codigo}
+            autoCapitalize="characters"
+            placeholder="Ex.: VF72A6TG"
+          />
+        </label>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="rotulo">
+            Apelido
+            <input name="apelido" className="campo" maxLength={30} />
+          </label>
+          <label className="rotulo">
+            Posição
+            <input name="posicao" className="campo" maxLength={30} placeholder="Ex.: Zagueiro" />
+          </label>
+        </div>
+        <BotaoEnviar>Entrar no elenco</BotaoEnviar>
+      </Formulario>
+    </section>
+  );
+
   return (
     <div className="flex flex-col gap-8">
       <h1 className="text-3xl font-bold">Área do jogador</h1>
 
+      {entrou && (
+        <Mensagens
+          estado={{
+            ok: "Pronto, você está no elenco. Quando marcarem jogo, ele aparece aqui para você confirmar presença.",
+          }}
+        />
+      )}
+      {codigo && entrar}
+
       {elencos.map((e, i) => {
         const modalidade = infoDaModalidade(modalidadeDe(e.modalidade));
+        // Gols, assistências e cartões ainda não têm onde ser lançados. Zero para todo mundo parece
+        // erro, então cada número só aparece quando existir.
         const numeros = [
           ["Jogos", e.jogos],
-          ["Gols", e.gols],
-          ["Assist.", e.assistencias],
           ["Craque", e.craque],
-          ["Amarelos", e.amarelos],
-          ["Vermelhos", e.vermelhos],
+          ...(
+            [
+              ["Gols", e.gols],
+              ["Assist.", e.assistencias],
+              ["Amarelos", e.amarelos],
+              ["Vermelhos", e.vermelhos],
+            ] as const
+          ).filter(([, valor]) => valor > 0),
         ] as const;
         return (
           <section key={e.team_id} className="cartao flex flex-col gap-5">
@@ -68,12 +133,15 @@ export default async function AreaJogador() {
                   {e.apelido ? ` · "${e.apelido}"` : ""}
                 </p>
               </div>
-              <form action={sairDoElenco}>
-                <input type="hidden" name="time" value={e.team_id} />
-                <button className="text-sm text-suave hover:text-erro">Sair do elenco</button>
-              </form>
+              <details className="text-sm">
+                <summary className="cursor-pointer text-suave hover:text-texto">Sair do elenco</summary>
+                <form action={sairDoElenco} className="mt-2">
+                  <input type="hidden" name="time" value={e.team_id} />
+                  <button className="botao-secundario min-h-10 px-3 py-1 text-sm text-erro">Confirmar saída</button>
+                </form>
+              </details>
             </div>
-            <dl className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+            <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {numeros.map(([rotulo, valor]) => (
                 <div key={rotulo} className="rounded-xl bg-painel-2 p-3 text-center">
                   <dd className="text-2xl font-bold">{valor}</dd>
@@ -90,7 +158,10 @@ export default async function AreaJogador() {
                   {jogosPorTime[i].map((j) => {
                     const resposta = presencas.get(j.match_id);
                     return (
-                      <li key={j.match_id} className="flex flex-col gap-2 rounded-xl border border-linha p-3 sm:flex-row sm:items-center sm:justify-between">
+                      <li
+                        key={j.match_id}
+                        className="flex flex-col gap-2 rounded-xl border border-linha p-3 sm:flex-row sm:items-center sm:justify-between"
+                      >
                         <span>
                           <span className="font-semibold">
                             {j.casa_nome} x {j.fora_nome}
@@ -105,14 +176,22 @@ export default async function AreaJogador() {
                           <button
                             name="vai"
                             value="sim"
-                            className={resposta === true ? "botao min-h-9 px-3 py-1 text-sm" : "botao-secundario min-h-9 px-3 py-1 text-sm"}
+                            className={
+                              resposta === true
+                                ? "botao min-h-9 px-3 py-1 text-sm"
+                                : "botao-secundario min-h-9 px-3 py-1 text-sm"
+                            }
                           >
                             Vou
                           </button>
                           <button
                             name="vai"
                             value="nao"
-                            className={resposta === false ? "botao min-h-9 bg-erro px-3 py-1 text-sm" : "botao-secundario min-h-9 px-3 py-1 text-sm"}
+                            className={
+                              resposta === false
+                                ? "botao min-h-9 bg-erro px-3 py-1 text-sm"
+                                : "botao-secundario min-h-9 px-3 py-1 text-sm"
+                            }
                           >
                             Não vou
                           </button>
@@ -132,29 +211,7 @@ export default async function AreaJogador() {
         <Avisos avisos={avisos} />
       </section>
 
-      <section className="cartao flex flex-col gap-3">
-        <h2 className="text-xl font-bold">{elencos.length ? "Entrar em outro elenco" : "Entre no elenco do seu time"}</h2>
-        <p className="text-sm text-suave">
-          Peça o código ao diretor do time: ele aparece no painel do time. Um time por modalidade em cada temporada.
-        </p>
-        <Formulario acao={entrarNoElenco}>
-          <label className="rotulo">
-            Código do time
-            <input name="codigo" className="campo uppercase" maxLength={12} required placeholder="Ex.: VF72A6TG" />
-          </label>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <label className="rotulo">
-              Apelido
-              <input name="apelido" className="campo" maxLength={30} />
-            </label>
-            <label className="rotulo">
-              Posição
-              <input name="posicao" className="campo" maxLength={30} placeholder="Ex.: Zagueiro" />
-            </label>
-          </div>
-          <BotaoEnviar>Entrar no elenco</BotaoEnviar>
-        </Formulario>
-      </section>
+      {!codigo && entrar}
     </div>
   );
 }

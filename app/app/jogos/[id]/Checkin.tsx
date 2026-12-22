@@ -15,6 +15,25 @@ function posicaoAtual(): Promise<{ lat: number | null; lng: number | null }> {
   });
 }
 
+const LADO_MAXIMO = 1600;
+
+/** Foto de celular tem 5 a 12 MB e não sobe no 4G do campo. Vira JPEG de no máximo 1600 px. */
+async function reduzirFoto(arquivo: File): Promise<Blob> {
+  try {
+    const imagem = await createImageBitmap(arquivo, { imageOrientation: "from-image" });
+    const escala = Math.min(1, LADO_MAXIMO / Math.max(imagem.width, imagem.height));
+    const tela = document.createElement("canvas");
+    tela.width = Math.round(imagem.width * escala);
+    tela.height = Math.round(imagem.height * escala);
+    tela.getContext("2d")!.drawImage(imagem, 0, 0, tela.width, tela.height);
+    imagem.close();
+    const menor = await new Promise<Blob | null>((ok) => tela.toBlob(ok, "image/jpeg", 0.8));
+    return menor ?? arquivo;
+  } catch {
+    return arquivo; // navegador que não sabe abrir a foto: manda a original
+  }
+}
+
 export function Checkin({ matchId }: { matchId: string }) {
   const router = useRouter();
   const [arquivo, setArquivo] = useState<File | null>(null);
@@ -25,9 +44,10 @@ export function Checkin({ matchId }: { matchId: string }) {
     setEstado({ enviando: true });
     try {
       const supabase = criarClienteNavegador();
-      const extensao = arquivo.type === "image/png" ? "png" : "jpg";
-      const caminho = `${matchId}/${crypto.randomUUID()}.${extensao}`;
-      const envio = await supabase.storage.from("checkins").upload(caminho, arquivo, { contentType: arquivo.type });
+      const foto = await reduzirFoto(arquivo);
+      const tipo = foto.type || "image/jpeg";
+      const caminho = `${matchId}/${crypto.randomUUID()}.${tipo === "image/png" ? "png" : "jpg"}`;
+      const envio = await supabase.storage.from("checkins").upload(caminho, foto, { contentType: tipo });
       if (envio.error) throw envio.error;
       const { data } = supabase.storage.from("checkins").getPublicUrl(caminho);
       const { lat, lng } = await posicaoAtual();

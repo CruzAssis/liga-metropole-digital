@@ -1,5 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
+import { BotaoConta } from "@/components/BotaoConta";
+import { falarComALiga, INSTAGRAM, telefoneLegivel, WHATSAPP_LIGA } from "@/lib/contato";
 
 /* Ícones simples em traço (currentColor), só para a barra mobile. */
 function Icone({ d }: { d: string }) {
@@ -50,12 +52,13 @@ export function Cabecalho() {
             <Link href="/#como-funciona" className="link-nav hidden md:inline-flex">
               Como funciona
             </Link>
-            <Link href="/app/inscrever" className="link-nav hidden font-semibold text-azul-claro hover:text-texto md:inline-flex">
+            <Link
+              href="/app/inscrever"
+              className="link-nav hidden font-semibold text-azul-claro hover:text-texto md:inline-flex"
+            >
               Inscrever meu time
             </Link>
-            <Link href="/app" className="botao px-4 py-2 text-sm">
-              Entrar
-            </Link>
+            <BotaoConta />
           </nav>
         </div>
       </header>
@@ -104,6 +107,7 @@ const COLUNAS_RODAPE = [
       { href: "/#modalidades", texto: "Modalidades" },
       { href: "/#como-funciona", texto: "Como funciona" },
       { href: "/#calendario", texto: "Calendário 2027" },
+      { href: "/#duvidas", texto: "Dúvidas" },
       { href: "/#fundadores", texto: "Times Fundadores" },
     ],
   },
@@ -141,8 +145,8 @@ export function Rodape() {
               </span>
             </Link>
             <p className="mt-4 max-w-xs text-sm text-suave">
-              A várzea oficializada: todo jogo entre times da Liga vale ponto no ranking do setor, o ano todo.
-              Abertura em 07/03/2027.
+              A várzea oficializada: todo jogo entre times da Liga vale ponto no ranking do setor, o ano todo. Abertura
+              em 07/03/2027.
             </p>
             <p className="mt-4 flex flex-wrap gap-2">
               <span className="selo selo-verde">
@@ -151,15 +155,30 @@ export function Rodape() {
               </span>
               <span className="selo text-suave">Sul · Leste · Oeste · Guarulhos: em breve</span>
             </p>
-            <a
-              href="https://www.instagram.com/ligametropole"
-              target="_blank"
-              rel="noreferrer"
-              className="mt-4 inline-flex min-h-11 items-center gap-2 font-semibold text-azul-claro hover:text-texto hover:underline"
-            >
-              Instagram @ligametropole
-              <span aria-hidden="true">↗</span>
-            </a>
+            <ul className="mt-4 flex flex-col">
+              <li>
+                <a
+                  href={falarComALiga("Oi! Vim pelo site da Liga Metrópole e tenho uma dúvida.")}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex min-h-11 items-center gap-2 font-semibold text-azul-claro hover:text-texto hover:underline"
+                >
+                  WhatsApp {telefoneLegivel(WHATSAPP_LIGA)}
+                  <span aria-hidden="true">↗</span>
+                </a>
+              </li>
+              <li>
+                <a
+                  href={INSTAGRAM}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex min-h-11 items-center gap-2 font-semibold text-azul-claro hover:text-texto hover:underline"
+                >
+                  Instagram @ligametropole
+                  <span aria-hidden="true">↗</span>
+                </a>
+              </li>
+            </ul>
           </div>
 
           {COLUNAS_RODAPE.map((coluna) => (

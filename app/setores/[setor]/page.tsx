@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { LISTA_DE_INTERESSE } from "@/lib/contato";
 import { supabaseConfigurado } from "@/lib/env";
 import { infoDaModalidade, MODALIDADES, modalidadeDe, modalidadeInvalida, type Modalidade } from "@/lib/modalidades";
 import { classificados, MINIMO_JOGOS_2A_FASE, ordenarRanking, primeiraDivisaoPorTamanho } from "@/lib/regras";
@@ -99,7 +100,7 @@ function Tabela({
             </Link>
           ) : (
             <a
-              href="https://ig.me/m/ligametropole"
+              href={LISTA_DE_INTERESSE}
               target="_blank"
               rel="noreferrer"
               className={`botao-secundario w-full sm:w-auto ${FOCO}`}
@@ -251,7 +252,7 @@ export default async function PaginaSetor({ params, searchParams }: Props) {
                 enquanto, só o Setor Norte recebe inscrição. Entre na lista de interesse pelo direct @ligametropole.
               </p>
               <a
-                href="https://ig.me/m/ligametropole"
+                href={LISTA_DE_INTERESSE}
                 target="_blank"
                 rel="noreferrer"
                 className={`botao-secundario w-full shrink-0 sm:w-auto ${FOCO}`}
@@ -315,7 +316,7 @@ export default async function PaginaSetor({ params, searchParams }: Props) {
             </Link>
           ) : (
             <a
-              href="https://ig.me/m/ligametropole"
+              href={LISTA_DE_INTERESSE}
               target="_blank"
               rel="noreferrer"
               className={`botao-secundario w-full sm:w-auto ${FOCO}`}

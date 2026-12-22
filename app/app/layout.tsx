@@ -4,11 +4,14 @@ import { sair } from "@/app/entrar/actions";
 import { supabaseConfigurado } from "@/lib/env";
 import { minhaConta } from "@/lib/conta";
 import { usuarioAtual } from "@/lib/supabase/server";
+import type { MeuTime } from "@/lib/tipos";
 
 export const dynamic = "force-dynamic";
 
 const FOCO = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-azul-claro";
-const ITEM_NAV = `inline-flex min-h-11 shrink-0 items-center rounded-full border border-linha bg-painel px-4 font-semibold text-texto transition hover:border-azul-claro ${FOCO}`;
+const ITEM_BASE = `inline-flex min-h-11 shrink-0 items-center rounded-full border px-4 transition hover:border-azul-claro ${FOCO}`;
+const ITEM_NAV = `${ITEM_BASE} border-linha bg-painel font-semibold text-texto`;
+const ITEM_DESTAQUE = `${ITEM_BASE} border-azul bg-azul font-semibold text-white`;
 
 export default async function LayoutApp({ children }: { children: React.ReactNode }) {
   if (!supabaseConfigurado()) {
@@ -23,7 +26,9 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
   if (!user) redirect("/entrar?voltar=/app");
   const { data: times } = await supabase.rpc("v2_meus_times");
   const { tipo } = await minhaConta(supabase);
-  const diretor = tipo === "diretor" || (times ?? []).length > 0;
+  const meusTimes = (times ?? []) as MeuTime[];
+  const diretor = tipo === "diretor" || meusTimes.length > 0;
+  const podeMarcar = meusTimes.some((t) => t.status === "approved");
 
   return (
     <div className="flex flex-col gap-6 py-8">
@@ -32,14 +37,14 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
         className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 text-sm sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
       >
         {diretor && (
-          <>
-            <Link href="/app" className={ITEM_NAV}>
-              Painel do time
-            </Link>
-            <Link href="/app/jogos/novo" className={`${ITEM_NAV} border-azul bg-azul text-white hover:border-azul-claro`}>
-              Marcar jogo
-            </Link>
-          </>
+          <Link href="/app" className={ITEM_NAV}>
+            Painel do time
+          </Link>
+        )}
+        {podeMarcar && (
+          <Link href="/app/jogos/novo" className={ITEM_DESTAQUE}>
+            Marcar jogo
+          </Link>
         )}
         <Link href="/app/jogador" className={ITEM_NAV}>
           Jogador
@@ -47,7 +52,7 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
         <Link href="/app/torcedor" className={ITEM_NAV}>
           Meus times
         </Link>
-        <Link href="/app/conta" className={`${ITEM_NAV} font-normal text-suave hover:text-texto`}>
+        <Link href="/app/conta" className={`${ITEM_BASE} border-linha bg-painel text-suave hover:text-texto`}>
           Conta
         </Link>
         <form action={sair} className="ml-auto shrink-0">

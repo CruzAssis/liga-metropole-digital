@@ -1,8 +1,7 @@
 import type { MetadataRoute } from "next";
+import { SITE as BASE } from "@/lib/contato";
 import { MODALIDADES } from "@/lib/modalidades";
 import { SETORES } from "@/lib/setores";
-
-const BASE = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://liga-metropole-digital.vercel.app").replace(/\/$/, "");
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const paginas: MetadataRoute.Sitemap = [

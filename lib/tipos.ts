@@ -12,6 +12,15 @@ export interface MeuTime {
   fundador: boolean;
 }
 
+export interface JogadorDoElenco {
+  athlete_id: string;
+  nome: string;
+  apelido: string | null;
+  posicao: string | null;
+  /** Resposta à convocação de um jogo; null enquanto não respondeu. */
+  vai: boolean | null;
+}
+
 export interface MeuJogo {
   match_id: string;
   status: string;

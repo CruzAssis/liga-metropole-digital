@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import type { EstadoForm } from "@/components/Formulario";
 import { criarClienteServidor } from "@/lib/supabase/server";
 
@@ -15,7 +16,7 @@ export async function entrarNoElenco(_: EstadoForm, dados: FormData): Promise<Es
   });
   if (error) return { erro: error.message };
   revalidatePath("/app/jogador");
-  return { ok: "Pronto, você está no elenco." };
+  redirect("/app/jogador?entrou=1");
 }
 
 export async function confirmarPresenca(dados: FormData) {
