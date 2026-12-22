@@ -30,7 +30,8 @@ As regras ficam em dois lugares que dizem a mesma coisa: `lib/regras.ts` (com te
 
 ## Como colocar no ar
 
-1. **Cópia de segurança do banco.** No Supabase, em Database → Backups, confira o backup do dia antes de mexer.
+1. **Cópia de segurança do banco.** No plano gratuito o Supabase não faz backup automático: antes de mexer, exporte
+   com `supabase db dump`. No plano pago, confira o backup do dia em Database → Backups.
 2. **Banco primeiro, app depois.** Aplique as migrations novas de `supabase/migrations/` na ordem do nome e só então
    publique o app: as telas novas chamam funções que precisam existir no banco.
 3. **Competições da temporada**, uma por setor e modalidade (15 no total). As de 2027 já existem; para outra temporada,
